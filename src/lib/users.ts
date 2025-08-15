@@ -29,6 +29,7 @@ const initialUsers: User[] = [
     { id: '14', laborId: 'rubbel', mobile: '9876543219', name: 'Rubbel (Helper)', role: 'labor', wage: 700 },
     { id: '15', laborId: 'muzammil', mobile: '9876543220', name: 'Muzammil (Helper)', role: 'labor', wage: 700 },
     { id: '16', laborId: 'rajibul', mobile: '9876543221', name: 'rajibul (Mason)', role: 'labor', wage: 700 },
+    { id: '17', laborId: 'labor123', mobile: '5555555555', name: 'New Labor', role: 'labor', wage: 600 },
 ];
 
 
@@ -160,5 +161,3 @@ export const getAuthenticatedUser = (): User | null => {
         return null;
     }
 }
-
-    

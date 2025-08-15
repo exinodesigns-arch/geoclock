@@ -95,7 +95,7 @@ export function LoginForm() {
                 <FormItem>
                   <FormLabel>Password / Mobile Number</FormLabel>
                   <FormControl>
-                    <Input type="password" placeholder="••••••••" {...field} />
+                    <Input type="password" placeholder="e.g., 55555-55555" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
