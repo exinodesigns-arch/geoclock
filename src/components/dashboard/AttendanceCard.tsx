@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -17,6 +18,7 @@ type AttendanceCardProps = {
   clockInTime: number | null;
   onClockIn: () => void;
   onClockOut: () => void;
+  isClockInDisabled?: boolean;
 };
 
 export function AttendanceCard({
@@ -24,6 +26,7 @@ export function AttendanceCard({
   clockInTime,
   onClockIn,
   onClockOut,
+  isClockInDisabled,
 }: AttendanceCardProps) {
   const [currentTime, setCurrentTime] = useState(new Date());
 
@@ -61,7 +64,7 @@ export function AttendanceCard({
                 size="icon"
                 variant="outline"
                 onClick={onClockIn}
-                disabled={isClockedIn}
+                disabled={isClockedIn || isClockInDisabled}
                 aria-label="Clock In"
               >
                 <LogIn className="h-5 w-5" />

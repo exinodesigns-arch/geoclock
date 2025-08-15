@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
@@ -8,6 +9,7 @@ import { suggestLocations, type SuggestLocationsOutput } from "@/ai/flows/sugges
 import { LocationSelector } from "./LocationSelector";
 import { AttendanceCard } from "./AttendanceCard";
 import { LocationCard } from "./LocationCard";
+import { SelfieCard } from "./SelfieCard";
 import { Skeleton } from "../ui/skeleton";
 
 type Worksite = {
@@ -31,6 +33,7 @@ export default function DashboardClient() {
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("Clocked Out");
   const [clockInTime, setClockInTime] = useState<number | null>(null);
   const [isInsideGeofence, setIsInsideGeofence] = useState(false);
+  const [selfie, setSelfie] = useState<string | null>(null);
   const { toast } = useToast();
 
   const handleSetWorksite = useCallback((location: { latitude: number; longitude: number }) => {
@@ -44,19 +47,32 @@ export default function DashboardClient() {
   }, [toast]);
 
   const handleClockIn = useCallback(() => {
+    if (!selfie) {
+        toast({
+            variant: "destructive",
+            title: "Selfie Required",
+            description: "Please take a selfie before clocking in.",
+        });
+        return;
+    }
     const now = Date.now();
     setAttendanceStatus("Clocked In");
     setClockInTime(now);
-    localStorage.setItem("geoclock_attendance", JSON.stringify({ status: "Clocked In", time: now }));
+    localStorage.setItem("geoclock_attendance", JSON.stringify({ status: "Clocked In", time: now, selfie }));
     toast({ title: "Clocked In", description: `You've successfully clocked in.` });
-  }, [toast]);
+  }, [toast, selfie]);
   
   const handleClockOut = useCallback(() => {
     setAttendanceStatus("Clocked Out");
     setClockInTime(null);
-    localStorage.setItem("geoclock_attendance", JSON.stringify({ status: "Clocked Out", time: null }));
+    setSelfie(null); // Clear selfie on clock out
+    localStorage.setItem("geoclock_attendance", JSON.stringify({ status: "Clocked Out", time: null, selfie: null }));
     toast({ title: "Clocked Out", description: "You've successfully clocked out." });
   }, [toast]);
+
+  const handleSelfieTaken = useCallback((imageDataUrl: string) => {
+    setSelfie(imageDataUrl);
+  }, []);
 
   useEffect(() => {
     // Load persisted data
@@ -67,9 +83,10 @@ export default function DashboardClient() {
     
     const savedAttendance = localStorage.getItem("geoclock_attendance");
     if (savedAttendance) {
-        const {status, time} = JSON.parse(savedAttendance);
+        const {status, time, selfie: savedSelfie} = JSON.parse(savedAttendance);
         setAttendanceStatus(status);
         setClockInTime(time);
+        setSelfie(savedSelfie);
     }
 
     // Fetch AI suggestions or load from cache
@@ -133,14 +150,14 @@ export default function DashboardClient() {
       
       if (isCurrentlyInside !== isInsideGeofence) {
         setIsInsideGeofence(isCurrentlyInside);
-        if (isCurrentlyInside && attendanceStatus === "Clocked Out") {
+        if (isCurrentlyInside && attendanceStatus === "Clocked Out" && selfie) {
           handleClockIn();
         } else if (!isCurrentlyInside && attendanceStatus === "Clocked In") {
           handleClockOut();
         }
       }
     }
-  }, [currentPosition, worksite, attendanceStatus, isInsideGeofence, handleClockIn, handleClockOut]);
+  }, [currentPosition, worksite, attendanceStatus, isInsideGeofence, handleClockIn, handleClockOut, selfie]);
 
   if (isLoading) {
     return (
@@ -169,7 +186,9 @@ export default function DashboardClient() {
         clockInTime={clockInTime}
         onClockIn={handleClockIn}
         onClockOut={handleClockOut}
+        isClockInDisabled={!selfie}
       />
+      <SelfieCard onSelfieTaken={handleSelfieTaken} selfie={selfie} />
       <LocationCard
         currentPosition={currentPosition}
         worksite={worksite}
