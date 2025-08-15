@@ -17,7 +17,7 @@ import {
   startOfMonth,
   endOfMonth,
   isWithinInterval,
-  differenceInHours,
+  startOfDay,
   format,
 } from "date-fns";
 import { Badge } from "../ui/badge";
@@ -26,8 +26,8 @@ import Image from "next/image";
 
 type LaborReport = {
   user: User;
-  weeklyHours: number;
-  monthlyHours: number;
+  weeklyDays: number;
+  monthlyDays: number;
   weeklyPay: number;
   monthlyPay: number;
   detailedRecords: AttendanceRecord[];
@@ -69,20 +69,15 @@ export function AttendanceManagerClient() {
     setIsLoading(false);
   }, [router, toast]);
 
-  const calculateHours = (records: AttendanceRecord[]): number => {
-    let totalHours = 0;
-    const sortedRecords = records.sort((a, b) => a.time - b.time);
-    let clockInTime: number | null = null;
-
-    for (const record of sortedRecords) {
+  const calculateDaysWorked = (records: AttendanceRecord[]): number => {
+    const clockInDays = new Set<string>();
+    records.forEach(record => {
       if (record.status === "Clocked In") {
-        clockInTime = record.time;
-      } else if (record.status === "Clocked Out" && clockInTime) {
-        totalHours += differenceInHours(record.time, clockInTime);
-        clockInTime = null; // Reset for next pair
+        const day = format(startOfDay(new Date(record.time)), 'yyyy-MM-dd');
+        clockInDays.add(day);
       }
-    }
-    return totalHours;
+    });
+    return clockInDays.size;
   };
 
   useEffect(() => {
@@ -98,16 +93,16 @@ export function AttendanceManagerClient() {
       const weeklyRecords = userRecords.filter((r) => isWithinInterval(new Date(r.time), weeklyInterval));
       const monthlyRecords = userRecords.filter((r) => isWithinInterval(new Date(r.time), monthlyInterval));
       
-      const weeklyHours = calculateHours(weeklyRecords);
-      const monthlyHours = calculateHours(monthlyRecords);
+      const weeklyDays = calculateDaysWorked(weeklyRecords);
+      const monthlyDays = calculateDaysWorked(monthlyRecords);
       const wage = user.wage || 0;
 
       return {
         user,
-        weeklyHours,
-        monthlyHours,
-        weeklyPay: weeklyHours * wage,
-        monthlyPay: monthlyHours * wage,
+        weeklyDays,
+        monthlyDays,
+        weeklyPay: weeklyDays * wage,
+        monthlyPay: monthlyDays * wage,
         detailedRecords: userRecords
       };
     });
@@ -127,7 +122,7 @@ export function AttendanceManagerClient() {
     }
     updateUser(userId, { wage: newWage });
     setUsers(getUsers()); // refresh users state
-    toast({ title: "Wage Updated", description: `Wage for the user has been updated.` });
+    toast({ title: "Wage Updated", description: `Daily wage for the user has been updated.` });
   };
 
   if (isLoading) {
@@ -139,7 +134,7 @@ export function AttendanceManagerClient() {
       <CardHeader>
         <CardTitle>Labor Attendance & Wages</CardTitle>
         <CardDescription>
-          View attendance summaries and manage hourly wages for labor.
+          View attendance summaries and manage daily wages for labor.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -154,15 +149,15 @@ export function AttendanceManagerClient() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Labor</TableHead>
-                    <TableHead>Hourly Wage</TableHead>
-                    <TableHead>Weekly Hours</TableHead>
+                    <TableHead>Daily Wage</TableHead>
+                    <TableHead>Weekly Days</TableHead>
                     <TableHead>Weekly Pay</TableHead>
-                    <TableHead>Monthly Hours</TableHead>
+                    <TableHead>Monthly Days</TableHead>
                     <TableHead>Monthly Pay</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.map(({ user, weeklyHours, weeklyPay, monthlyHours, monthlyPay }) => (
+                  {reportData.map(({ user, weeklyDays, weeklyPay, monthlyDays, monthlyPay }) => (
                     <TableRow key={user.id}>
                       <TableCell>
                           <div className="font-medium">{user.name}</div>
@@ -175,14 +170,14 @@ export function AttendanceManagerClient() {
                              value={wages[user.id] || ''}
                              onChange={(e) => handleWageChange(user.id, e.target.value)}
                              className="w-24 h-8"
-                             placeholder="e.g. 15"
+                             placeholder="e.g. 150"
                             />
                             <Button size="sm" onClick={() => handleUpdateWage(user.id)}>Update</Button>
                         </div>
                       </TableCell>
-                      <TableCell>{weeklyHours.toFixed(2)}</TableCell>
+                      <TableCell>{weeklyDays}</TableCell>
                       <TableCell>${weeklyPay.toFixed(2)}</TableCell>
-                      <TableCell>{monthlyHours.toFixed(2)}</TableCell>
+                      <TableCell>{monthlyDays}</TableCell>
                       <TableCell>${monthlyPay.toFixed(2)}</TableCell>
                     </TableRow>
                   ))}

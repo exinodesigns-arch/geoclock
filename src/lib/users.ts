@@ -9,7 +9,7 @@ export type User = {
   password: string; 
   role: UserRole;
   name: string;
-  wage?: number; // Hourly wage
+  wage?: number; // Daily wage
 };
 
 // NOTE: In a real application, passwords should be securely hashed and not stored in plain text.
@@ -17,8 +17,8 @@ export type User = {
 const initialUsers: User[] = [
   { id: '1', laborId: 'admin', password: 'password', role: 'admin', name: 'Admin User' },
   { id: '2', laborId: 'engineer1', password: 'password', role: 'site-engineer', name: 'Site Engineer One'},
-  { id: '3', laborId: 'labor1', password: 'password', role: 'labor', name: 'Labor One', wage: 15 },
-  { id: '4', laborId: 'L12345', password: 'password', role: 'labor', name: 'Labor Two', wage: 18 },
+  { id: '3', laborId: 'labor1', password: 'password', role: 'labor', name: 'Labor One', wage: 150 },
+  { id: '4', laborId: 'L12345', password: 'password', role: 'labor', name: 'Labor Two', wage: 180 },
 ];
 
 const USERS_STORAGE_KEY = 'geoclock_users';
