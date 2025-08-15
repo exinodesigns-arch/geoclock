@@ -1,4 +1,5 @@
+
 import { config } from 'dotenv';
 config();
 
-import '@/ai/flows/suggest-locations.ts';
+// All Genkit flows must be imported here.

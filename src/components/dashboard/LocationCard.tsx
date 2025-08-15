@@ -1,3 +1,4 @@
+
 "use client";
 
 import {
@@ -16,6 +17,7 @@ type Position = {
 };
 
 type Worksite = {
+  name: string;
   latitude: number;
   longitude: number;
   radius: number;
@@ -57,7 +59,7 @@ export function LocationCard({
         <div className="flex items-start gap-4">
           <Target className="h-5 w-5 mt-1 text-muted-foreground" />
           <div>
-            <h3 className="font-semibold">Worksite</h3>
+            <h3 className="font-semibold">Worksite: {worksite.name}</h3>
             <p className="text-sm text-muted-foreground font-mono">
               {worksite.latitude.toFixed(6)}, {worksite.longitude.toFixed(6)} (
               {worksite.radius}m radius)

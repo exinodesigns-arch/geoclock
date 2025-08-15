@@ -4,7 +4,6 @@
 import { useState, useEffect } from "react";
 import { getDistance } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
-import { suggestLocations, type SuggestLocationsOutput } from "@/ai/flows/suggest-locations";
 import type { User } from "@/lib/users";
 import { LocationSelector } from "./LocationSelector";
 import { LocationCard } from "./LocationCard";
@@ -13,6 +12,7 @@ import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
 
 type Worksite = {
+  name: string;
   latitude: number;
   longitude: number;
   radius: number; // in meters
@@ -36,23 +36,28 @@ type DashboardClientProps = {
     user: User;
 }
 
+const PRELOADED_WORKSITES: Worksite[] = [
+    { name: "Main Office", latitude: 37.7749, longitude: -122.4194, radius: 100 },
+    { name: "Downtown Site", latitude: 34.0522, longitude: -118.2437, radius: 100 },
+    { name: "North Project", latitude: 40.7128, longitude: -74.0060, radius: 100 },
+];
+
+
 export default function DashboardClient({ user }: DashboardClientProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [worksite, setWorksite] = useState<Worksite | null>(null);
-  const [suggestedLocations, setSuggestedLocations] = useState<SuggestLocationsOutput["suggestedLocations"]>([]);
   const [currentPosition, setCurrentPosition] = useState<Position | null>(null);
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("Clocked Out");
   const [clockInTime, setClockInTime] = useState<number | null>(null);
   const [isInsideGeofence, setIsInsideGeofence] = useState(false);
   const { toast } = useToast();
 
-  const handleSetWorksite = (location: { latitude: number; longitude: number }) => {
-    const newWorksite = { ...location, radius: 100 }; // Default 100m radius
-    setWorksite(newWorksite);
-    localStorage.setItem("geoclock_worksite", JSON.stringify(newWorksite));
+  const handleSetWorksite = (worksite: Worksite) => {
+    setWorksite(worksite);
+    localStorage.setItem("geoclock_worksite", JSON.stringify(worksite));
     toast({
         title: "Worksite Set",
-        description: "Your worksite has been successfully configured.",
+        description: `Your worksite has been set to ${worksite.name}.`,
     });
   };
   
@@ -118,33 +123,8 @@ export default function DashboardClient({ user }: DashboardClientProps) {
             localStorage.removeItem(`geoclock_attendance_${user.id}`);
         }
     }
-
-    if (user.role === 'labor') {
-        const fetchSuggestions = async () => {
-            try {
-                // Mock location history for AI suggestion
-                const locationHistory = JSON.stringify([
-                    { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-26T09:05:00Z" },
-                    { lat: 34.0522, lon: -118.2437, timestamp: "2023-10-27T14:30:00Z" },
-                    { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-28T09:01:00Z" },
-                    { lat: 40.7128, lon: -74.0060, timestamp: "2023-10-28T08:59:00Z" },
-                    { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-29T17:05:00Z" },
-                ]);
-                
-                const result = await suggestLocations({ locationHistory });
-                setSuggestedLocations(result.suggestedLocations);
-            } catch (error) {
-                console.error("AI suggestion error:", error);
-                toast({ variant: "destructive", title: "AI Error", description: "Could not fetch location suggestions." });
-            } finally {
-                setIsLoading(false);
-            }
-        };
-        fetchSuggestions();
-    } else {
-        setIsLoading(false);
-    }
-  }, [toast, user]);
+    setIsLoading(false);
+  }, [user]);
 
   useEffect(() => {
     if (user?.role !== 'labor') return;
@@ -201,7 +181,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   if (user?.role === "labor" && !worksite) {
     return (
       <LocationSelector
-        suggestions={suggestedLocations}
+        worksites={PRELOADED_WORKSITES}
         onSelectWorksite={handleSetWorksite}
         isLoading={isLoading}
       />
