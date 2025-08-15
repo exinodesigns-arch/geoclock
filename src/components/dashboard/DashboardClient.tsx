@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { getDistance } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { suggestLocations, type SuggestLocationsOutput } from "@/ai/flows/suggest-locations";
-import { getAuthenticatedUser, type User } from "@/lib/users";
+import type { User } from "@/lib/users";
 import { LocationSelector } from "./LocationSelector";
 import { AttendanceCard } from "./AttendanceCard";
 import { LocationCard } from "./LocationCard";
@@ -33,7 +33,11 @@ export type AttendanceRecord = {
     selfie: string | null;
 };
 
-export default function DashboardClient() {
+type DashboardClientProps = {
+    user: User;
+}
+
+export default function DashboardClient({ user }: DashboardClientProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [worksite, setWorksite] = useState<Worksite | null>(null);
   const [suggestedLocations, setSuggestedLocations] = useState<SuggestLocationsOutput["suggestedLocations"]>([]);
@@ -43,15 +47,13 @@ export default function DashboardClient() {
   const [isInsideGeofence, setIsInsideGeofence] = useState(false);
   const [selfie, setSelfie] = useState<string | null>(null);
   const { toast } = useToast();
-  const [user, setUser] = useState<User | null>(null);
 
-
-  const updateAttendanceHistory = (newRecord: AttendanceRecord) => {
+  const updateAttendanceHistory = useCallback((newRecord: AttendanceRecord) => {
     const historyString = localStorage.getItem("geoclock_attendance_history_all");
     const history: AttendanceRecord[] = historyString ? JSON.parse(historyString) : [];
     history.push(newRecord);
     localStorage.setItem("geoclock_attendance_history_all", JSON.stringify(history));
-  };
+  }, []);
 
   const handleSetWorksite = useCallback((location: { latitude: number; longitude: number }) => {
     const newWorksite = { ...location, radius: 100 }; // Default 100m radius
@@ -64,7 +66,6 @@ export default function DashboardClient() {
   }, [toast]);
 
   const handleClockIn = useCallback(() => {
-    if (!user) return;
     if (!selfie) {
         toast({
             variant: "destructive",
@@ -77,53 +78,52 @@ export default function DashboardClient() {
     const newStatus: AttendanceStatus = "Clocked In";
     setAttendanceStatus(newStatus);
     setClockInTime(now);
+    
     const record = { status: newStatus, time: now, selfie };
     localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
     updateAttendanceHistory({ ...record, userId: user.id });
+    
     toast({ title: "Clocked In", description: `You've successfully clocked in.` });
-  }, [toast, selfie, user]);
+  }, [toast, selfie, user, updateAttendanceHistory]);
   
   const handleClockOut = useCallback(() => {
-    if (!user) return;
     const now = Date.now();
     const newStatus: AttendanceStatus = "Clocked Out";
     setAttendanceStatus(newStatus);
     setClockInTime(null);
     setSelfie(null); // Clear selfie on clock out
+    
     const record = { status: newStatus, time: now, selfie: null };
     localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
     updateAttendanceHistory({ ...record, userId: user.id });
+
     toast({ title: "Clocked Out", description: "You've successfully clocked out." });
-  }, [toast, user]);
+  }, [toast, user, updateAttendanceHistory]);
 
   const handleSelfieTaken = useCallback((imageDataUrl: string) => {
     setSelfie(imageDataUrl);
   }, []);
 
   useEffect(() => {
-    const authenticatedUser = getAuthenticatedUser();
-    setUser(authenticatedUser);
-
-    if (!authenticatedUser) {
-        setIsLoading(false);
-        return;
-    }
-    // Load persisted data
     const savedWorksite = localStorage.getItem("geoclock_worksite");
     if (savedWorksite) {
       setWorksite(JSON.parse(savedWorksite));
     }
     
-    const savedAttendance = localStorage.getItem(`geoclock_attendance_${authenticatedUser.id}`);
+    const savedAttendance = localStorage.getItem(`geoclock_attendance_${user.id}`);
     if (savedAttendance) {
-        const {status, time, selfie: savedSelfie} = JSON.parse(savedAttendance);
-        setAttendanceStatus(status);
-        setClockInTime(time);
-        setSelfie(savedSelfie);
+        try {
+            const {status, time, selfie: savedSelfie} = JSON.parse(savedAttendance);
+            setAttendanceStatus(status);
+            setClockInTime(time);
+            setSelfie(savedSelfie);
+        } catch (e) {
+            console.error("Failed to parse attendance", e);
+            localStorage.removeItem(`geoclock_attendance_${user.id}`);
+        }
     }
 
-    if (authenticatedUser.role === 'labor') {
-        // Fetch AI suggestions or load from cache
+    if (user.role === 'labor') {
         const fetchSuggestions = async () => {
             try {
                 // Mock location history for AI suggestion
@@ -148,12 +148,11 @@ export default function DashboardClient() {
     } else {
         setIsLoading(false);
     }
-  }, [toast]);
+  }, [toast, user]);
 
   useEffect(() => {
     if (user?.role !== 'labor') return;
 
-    // Geolocation watcher
     if (!("geolocation" in navigator)) {
       toast({ variant: "destructive", title: "Geolocation Error", description: "Geolocation is not supported by your browser." });
       return;
@@ -167,16 +166,15 @@ export default function DashboardClient() {
         });
       },
       (error) => {
-        toast({ variant: "destructive", title: "Geolocation Error", description: "Could not get your location. Please enable location services." });
+        console.warn("Geolocation Error:", error.message);
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
     );
 
     return () => navigator.geolocation.clearWatch(watcher);
   }, [toast, user]);
 
   useEffect(() => {
-    // Geofence check
     if (currentPosition && worksite) {
       const distance = getDistance(
         currentPosition.latitude,
@@ -189,10 +187,12 @@ export default function DashboardClient() {
       if (isCurrentlyInside !== isInsideGeofence) {
         setIsInsideGeofence(isCurrentlyInside);
       }
+    } else {
+      setIsInsideGeofence(false);
     }
   }, [currentPosition, worksite, isInsideGeofence]);
 
-  if (isLoading) {
+  if (isLoading && user.role === 'labor') {
     return (
       <div className="space-y-6">
         <Skeleton className="h-48 w-full" />

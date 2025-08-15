@@ -34,12 +34,28 @@ export default function DashboardPage() {
   
   if (isLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
+      <main className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
          <div className="w-full max-w-2xl space-y-8">
-            <Skeleton className="h-24 w-full" />
-            <Skeleton className="h-64 w-full" />
+            <header className="flex flex-wrap items-center justify-between gap-4">
+               <div className="flex items-center gap-4">
+                  <Logo className="h-10 w-10 text-primary" />
+                  <div>
+                     <Skeleton className="h-8 w-48 mb-2" />
+                     <Skeleton className="h-4 w-32" />
+                  </div>
+               </div>
+               <div className="flex items-center gap-2">
+                  <Skeleton className="h-9 w-24" />
+                  <Skeleton className="h-9 w-24" />
+               </div>
+            </header>
+            <div className="space-y-6">
+               <Skeleton className="h-48 w-full" />
+               <Skeleton className="h-32 w-full" />
+               <Skeleton className="h-32 w-full" />
+            </div>
          </div>
-      </div>
+      </main>
     );
   }
 
@@ -101,7 +117,7 @@ export default function DashboardPage() {
             </Button>
           </div>
         </header>
-        <DashboardClient />
+        <DashboardClient user={user} />
       </div>
     </main>
   );

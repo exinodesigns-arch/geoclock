@@ -15,7 +15,6 @@ export type User = {
 
 // NOTE: In a real application, passwords should be securely hashed and not stored in plain text.
 // This is for demonstration purposes only.
-// For laborers, user ID is their name and password is their mobile number.
 const initialUsers: User[] = [
     { id: '1', laborId: 'admin', mobile: '1234567890', password: 'password', role: 'admin', name: 'Admin User' },
     { id: '2', laborId: 'engineer1', mobile: '1234567891', password: 'password', role: 'site-engineer', name: 'Site Engineer One'},
@@ -36,7 +35,6 @@ const initialUsers: User[] = [
     { id: '19', laborId: 'labor123', mobile: '55555-55555', name: 'labor123', role: 'labor', wage: 500 },
 ];
 
-
 const USERS_STORAGE_KEY = 'geoclock_users';
 
 const getStoredUsers = (): User[] => {
@@ -47,27 +45,26 @@ const getStoredUsers = (): User[] => {
     const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
     if (storedUsers) {
       return JSON.parse(storedUsers) as User[];
-    } else {
-        const usersWithPasswords = initialUsers.map(u => {
-             if (u.role === 'labor') {
-                return {...u, laborId: u.name, password: u.mobile};
-             }
-             return u;
-        });
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersWithPasswords));
-        return usersWithPasswords;
-    }
-  } catch (error) {
-    console.error("Failed to parse users from localStorage", error);
-  }
-  
-  const defaultUsers = initialUsers.map(u => {
-    if (u.role === 'labor') {
+    } 
+    // If no users in local storage, initialize them
+    const usersWithPasswords = initialUsers.map(u => {
+      if (u.role === 'labor') {
         return {...u, laborId: u.name, password: u.mobile};
-    }
-    return u;
-  });
-  return defaultUsers;
+      }
+      return u;
+    });
+    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersWithPasswords));
+    return usersWithPasswords;
+  } catch (error) {
+    console.error("Failed to access or parse users from localStorage", error);
+    // Fallback to initial users if local storage fails
+    return initialUsers.map(u => {
+      if (u.role === 'labor') {
+        return {...u, laborId: u.name, password: u.mobile};
+      }
+      return u;
+    });
+  }
 };
 
 const setStoredUsers = (users: User[]) => {
@@ -120,12 +117,10 @@ export const updateUser = (userId: string, updates: Partial<Omit<User, 'id'>>): 
     const originalUser = users[userIndex];
     const updatedUser = { ...originalUser, ...updates };
 
-    // If role is labor, laborId is name and password is mobile.
     if (updatedUser.role === 'labor') {
         updatedUser.laborId = updatedUser.name;
         updatedUser.password = updatedUser.mobile;
     } else {
-        // If not labor, check for duplicate laborId
         if (updates.laborId && users.some(u => u.id !== userId && u.laborId.toLowerCase() === updates.laborId?.toLowerCase())) {
             throw new Error(`User with ID '${updates.laborId}' already exists.`);
         }
@@ -169,14 +164,14 @@ export const getAuthenticatedUser = (): User | null => {
     const userString = localStorage.getItem('geoclock_user');
     try {
         if (userString) {
-          const user = JSON.parse(userString);
-          // Re-fetch from master list to ensure data is up-to-date
+          const user: User = JSON.parse(userString);
+          // Re-fetch from master list to ensure data is up-to-date and consistent
           const allUsers = getStoredUsers();
-          const freshUser = allUsers.find(u => u.id === user.id);
-          return freshUser || null;
+          return allUsers.find(u => u.id === user.id) || null;
         }
         return null;
     } catch(e) {
+        console.error("Failed to parse authenticated user", e);
         return null;
     }
 }
