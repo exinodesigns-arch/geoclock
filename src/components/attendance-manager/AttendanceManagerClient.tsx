@@ -30,7 +30,7 @@ import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Trash2, Edit } from "lucide-react";
+import { Trash2, Edit, LogIn, LogOut } from "lucide-react";
 
 type LaborReport = {
   user: User;
@@ -315,21 +315,27 @@ export function AttendanceManagerClient() {
                                         <TableRow>
                                             <TableHead>Event</TableHead>
                                             <TableHead>Date & Time</TableHead>
-                                            <TableHead>Selfie</TableHead>
+                                            <TableHead>Photo</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {detailedRecords.sort((a,b) => new Date(b.time).getTime() - new Date(a.time).getTime()).map((rec, idx) => (
                                             <TableRow key={idx}>
                                                 <TableCell>
-                                                    <Badge variant={rec.status === 'Clocked In' ? 'default' : 'destructive'} className={rec.status === 'Clocked In' ? 'bg-green-600' : ''}>{rec.status}</Badge>
+                                                    <Badge
+                                                      variant={rec.status === 'Clocked In' ? 'default' : 'destructive'}
+                                                      className={rec.status === 'Clocked In' ? 'bg-green-600 hover:bg-green-600/90' : ''}
+                                                    >
+                                                      {rec.status === 'Clocked In' ? <LogIn className="mr-2 h-4 w-4"/> : <LogOut className="mr-2 h-4 w-4"/>}
+                                                      {rec.status}
+                                                    </Badge>
                                                 </TableCell>
                                                 <TableCell>{format(new Date(rec.time), "PPP p")}</TableCell>
                                                 <TableCell>
-                                                {rec.selfie ? (
+                                                {rec.photo ? (
                                                     <Image
-                                                        src={rec.selfie}
-                                                        alt={`Selfie`}
+                                                        src={rec.photo}
+                                                        alt={`Attendance photo`}
                                                         width={32}
                                                         height={32}
                                                         className="rounded-full"

@@ -33,7 +33,7 @@ export function AttendanceHistoryTable({
               <TableRow>
                 <TableHead className="w-[100px]">Event</TableHead>
                 <TableHead>Date & Time</TableHead>
-                <TableHead className="text-center">Selfie</TableHead>
+                <TableHead className="text-center">Photo</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -65,7 +65,7 @@ export function AttendanceHistoryTable({
           <TableRow>
             <TableHead className="w-[120px]">Event</TableHead>
             <TableHead>Date & Time</TableHead>
-            <TableHead className="text-center">Selfie</TableHead>
+            <TableHead className="text-center">Photo</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -88,10 +88,10 @@ export function AttendanceHistoryTable({
                   : "N/A"}
               </TableCell>
               <TableCell className="text-center">
-                {record.selfie ? (
+                {record.photo ? (
                   <Image
-                    src={record.selfie}
-                    alt={`Selfie for clock-in at ${record.time}`}
+                    src={record.photo}
+                    alt={`Attendance photo at ${record.time}`}
                     width={40}
                     height={40}
                     className="rounded-full mx-auto border"

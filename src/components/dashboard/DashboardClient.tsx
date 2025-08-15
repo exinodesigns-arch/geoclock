@@ -1,15 +1,14 @@
 
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { getDistance } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { suggestLocations, type SuggestLocationsOutput } from "@/ai/flows/suggest-locations";
 import type { User } from "@/lib/users";
 import { LocationSelector } from "./LocationSelector";
-import { AttendanceCard } from "./AttendanceCard";
 import { LocationCard } from "./LocationCard";
-import { SelfieCard } from "./SelfieCard";
+import { CameraCard } from "./CameraCard";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
 
@@ -30,7 +29,7 @@ export type AttendanceRecord = {
     userId: string;
     status: AttendanceStatus;
     time: number;
-    selfie: string | null;
+    photo: string | null;
 };
 
 type DashboardClientProps = {
@@ -45,7 +44,6 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("Clocked Out");
   const [clockInTime, setClockInTime] = useState<number | null>(null);
   const [isInsideGeofence, setIsInsideGeofence] = useState(false);
-  const [selfie, setSelfie] = useState<string | null>(null);
   const { toast } = useToast();
 
   const handleSetWorksite = (location: { latitude: number; longitude: number }) => {
@@ -57,16 +55,8 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         description: "Your worksite has been successfully configured.",
     });
   };
-
-  const handleClockIn = () => {
-    if (!selfie) {
-        toast({
-            variant: "destructive",
-            title: "Selfie Required",
-            description: "Please take a selfie before clocking in.",
-        });
-        return;
-    }
+  
+  const handleClockIn = (photo: string) => {
     if (!isInsideGeofence) {
         toast({
             variant: "destructive",
@@ -81,7 +71,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     setAttendanceStatus(newStatus);
     setClockInTime(now);
     
-    const record = { status: newStatus, time: now, selfie };
+    const record = { status: newStatus, time: now, photo };
     localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
 
     const historyString = localStorage.getItem("geoclock_attendance_history_all");
@@ -92,14 +82,13 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     toast({ title: "Clocked In", description: `You've successfully clocked in.` });
   };
   
-  const handleClockOut = () => {
+  const handleClockOut = (photo: string) => {
     const now = Date.now();
     const newStatus: AttendanceStatus = "Clocked Out";
     setAttendanceStatus(newStatus);
     setClockInTime(null);
-    setSelfie(null); // Clear selfie on clock out
     
-    const record = { status: newStatus, time: now, selfie: null };
+    const record = { status: newStatus, time: now, photo };
     localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
     
     const historyString = localStorage.getItem("geoclock_attendance_history_all");
@@ -108,10 +97,6 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     localStorage.setItem("geoclock_attendance_history_all", JSON.stringify(history));
 
     toast({ title: "Clocked Out", description: "You've successfully clocked out." });
-  };
-
-  const handleSelfieTaken = (imageDataUrl: string) => {
-    setSelfie(imageDataUrl);
   };
 
   useEffect(() => {
@@ -123,11 +108,10 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     const savedAttendance = localStorage.getItem(`geoclock_attendance_${user.id}`);
     if (savedAttendance) {
         try {
-            const {status, time, selfie: savedSelfie} = JSON.parse(savedAttendance);
+            const {status, time} = JSON.parse(savedAttendance);
             setAttendanceStatus(status);
             if (status === 'Clocked In') {
               setClockInTime(time);
-              setSelfie(savedSelfie);
             }
         } catch (e) {
             console.error("Failed to parse attendance", e);
@@ -228,14 +212,13 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     <div className="space-y-6">
        {user?.role === "labor" ? (
         <>
-            <AttendanceCard
-                status={attendanceStatus}
-                clockInTime={clockInTime}
-                onClockIn={handleClockIn}
-                onClockOut={handleClockOut}
-                isClockInDisabled={!selfie || !isInsideGeofence}
+            <CameraCard
+              attendanceStatus={attendanceStatus}
+              clockInTime={clockInTime}
+              onClockIn={handleClockIn}
+              onClockOut={handleClockOut}
+              isInsideGeofence={isInsideGeofence}
             />
-            <SelfieCard onSelfieTaken={handleSelfieTaken} selfie={selfie} />
             {worksite && <LocationCard
                 currentPosition={currentPosition}
                 worksite={worksite}
