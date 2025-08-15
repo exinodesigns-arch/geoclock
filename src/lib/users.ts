@@ -92,7 +92,7 @@ export const authenticateUser = (laborId: string, password: string): User | null
     const users = getStoredUsers();
     const user = users.find(u => {
         if (u.laborId !== laborId) return false;
-        // Admins/Engineers can use their main password, labors use their mobile number.
+        // Admins/Engineers use their main password, labors use their mobile number.
         if (u.role === 'admin' || u.role === 'site-engineer') {
             return u.password === password;
         }
