@@ -136,7 +136,7 @@ export default function DashboardClient() {
             
             const result = await suggestLocations({ locationHistory });
             setSuggestedLocations(result.suggestedLocations);
-        } catch (error) => {
+        } catch (error) {
             console.error("AI suggestion error:", error);
             toast({ variant: "destructive", title: "AI Error", description: "Could not fetch location suggestions." });
         } finally {
@@ -185,7 +185,7 @@ export default function DashboardClient() {
         setIsInsideGeofence(isCurrentlyInside);
         if (isCurrentlyInside && attendanceStatus === "Clocked Out" && selfie) {
           handleClockIn();
-        } else if (!isCurrentlyInside && attendanceStatus === "Clocked In") {
+        } else if (!isInsideGeofence && attendanceStatus === "Clocked In") {
           handleClockOut();
         }
       }
