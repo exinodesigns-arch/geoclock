@@ -22,6 +22,8 @@ import {
   CardFooter
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { useToast } from "@/hooks/use-toast";
+import { authenticateUser } from "@/lib/users";
 
 const formSchema = z.object({
   laborId: z.string().min(1, {
@@ -34,6 +36,7 @@ const formSchema = z.object({
 
 export function LoginForm() {
   const router = useRouter();
+  const { toast } = useToast();
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
     defaultValues: {
@@ -43,9 +46,23 @@ export function LoginForm() {
   });
 
   function onSubmit(values: z.infer<typeof formSchema>) {
-    // Mock login logic
-    console.log(values);
-    router.push("/dashboard");
+    const user = authenticateUser(values.laborId, values.password);
+
+    if (user) {
+      // In a real app, you'd store the user session
+      console.log("Logged in as:", user);
+      toast({
+        title: "Login Successful",
+        description: `Welcome, ${user.name}!`,
+      });
+      router.push("/dashboard");
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Invalid Labor ID or password.",
+      });
+    }
   }
 
   return (
