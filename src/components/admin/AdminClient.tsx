@@ -1,10 +1,10 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { getUsers, addUser, removeUser, updateUser, getAuthenticatedUser, type User } from "@/lib/users";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter, DialogClose } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
 import { Trash2, Edit } from "lucide-react";
 import { Badge } from "../ui/badge";
@@ -58,13 +58,15 @@ export function AdminClient() {
     },
   });
 
+  const roleValue = useWatch({ control: form.control, name: 'role' });
+
   useEffect(() => {
     if (editingUser) {
       form.reset({
         name: editingUser.name,
         laborId: editingUser.laborId,
         mobile: editingUser.mobile,
-        password: "", // Always clear password for security
+        password: "",
         role: editingUser.role,
         wage: editingUser.wage || 0,
       });
@@ -78,13 +80,12 @@ export function AdminClient() {
         wage: 0,
       });
     }
-  }, [editingUser, form]);
+  }, [editingUser, form, isFormOpen]);
 
 
   const handleFormSubmit = (values: UserFormData) => {
     const userData = { ...values };
     
-    // For labors, the mobile number is the password. For others, it's explicitly set.
     if (userData.role === 'labor') {
         userData.password = userData.mobile;
     } else if (!editingUser && !userData.password) {
@@ -92,20 +93,23 @@ export function AdminClient() {
         return;
     }
 
-    if (editingUser) {
-        // If password field is empty during edit, don't update it
-        if (!userData.password) {
-          delete userData.password;
-        }
-        updateUser(editingUser.id, userData);
-        toast({ title: "User Updated", description: `${values.name} has been updated.` });
-    } else {
-      addUser(userData);
-      toast({ title: "User Added", description: `${values.name} has been added.` });
+    try {
+      if (editingUser) {
+          if (!userData.password) {
+            delete userData.password;
+          }
+          updateUser(editingUser.id, userData);
+          toast({ title: "User Updated", description: `${values.name} has been updated.` });
+      } else {
+        addUser(userData);
+        toast({ title: "User Added", description: `${values.name} has been added.` });
+      }
+      setUsers(getUsers());
+      setIsFormOpen(false);
+      setEditingUser(null);
+    } catch (error: any) {
+        toast({ variant: "destructive", title: "Error", description: error.message });
     }
-    setUsers(getUsers());
-    setIsFormOpen(false);
-    setEditingUser(null);
   };
 
   const handleRemoveUser = (userId: string, userName: string) => {
@@ -126,7 +130,6 @@ export function AdminClient() {
   
   const openAddDialog = () => {
     setEditingUser(null);
-    form.reset();
     setIsFormOpen(true);
   };
 
@@ -233,7 +236,7 @@ export function AdminClient() {
                     <FormMessage />
                   </FormItem>
                 )} />
-                {form.watch("role") !== 'labor' && (
+                {roleValue !== 'labor' && (
                      <FormField control={form.control} name="password" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Password</FormLabel>
@@ -242,7 +245,7 @@ export function AdminClient() {
                         </FormItem>
                     )} />
                 )}
-                {form.watch("role") === 'labor' && (
+                {roleValue === 'labor' && (
                      <FormField control={form.control} name="wage" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Daily Wage</FormLabel>

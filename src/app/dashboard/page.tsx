@@ -14,6 +14,7 @@ import type { User } from "@/lib/users";
 export default function DashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const currentUser = getAuthenticatedUser();
@@ -22,6 +23,7 @@ export default function DashboardPage() {
     } else {
       setUser(currentUser);
     }
+    setIsLoading(false);
   }, [router]);
 
   const handleLogout = () => {
@@ -33,8 +35,16 @@ export default function DashboardPage() {
     router.push("/");
   };
   
+  if (isLoading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <p>Loading...</p>
+      </div>
+    );
+  }
+
   if (!user) {
-    return null; // or a loading spinner
+    return null; 
   }
 
   return (
