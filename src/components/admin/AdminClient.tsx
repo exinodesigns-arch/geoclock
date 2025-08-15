@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -211,7 +212,7 @@ export function AdminClient() {
       setIsFormOpen(false);
       setEditingUser(null);
     } catch (error: any) {
-        form.setError("laborId", { type: "manual", message: error.message });
+        form.setError(roleValue === 'labor' ? 'name' : 'laborId', { type: "manual", message: error.message });
     }
   };
 
@@ -429,7 +430,7 @@ export function AdminClient() {
                 <FormField control={form.control} name="laborId" render={({ field }) => (
                     <FormItem>
                     <FormLabel>Username</FormLabel>
-                    <FormControl><Input placeholder="e.g. engineer1" {...field} /></FormControl>
+                    <FormControl><Input placeholder="e.g. engineer1" {...field} value={field.value ?? ""} /></FormControl>
                     <FormMessage />
                     </FormItem>
                 )} />
@@ -468,7 +469,7 @@ export function AdminClient() {
                 <FormField control={form.control} name="wage" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Daily Wage</FormLabel>
-                    <FormControl><Input type="number" placeholder="e.g. 700" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : e.target.valueAsNumber)} /></FormControl>
+                    <FormControl><Input type="number" placeholder="e.g. 700" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : e.target.valueAsNumber)} value={field.value ?? ''} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />

@@ -82,7 +82,7 @@ export function LoginForm() {
                 <FormItem>
                   <FormLabel>Full Name / Username</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., Mussed (Mason) or admin" {...field} />
+                    <Input placeholder="e.g., Mussed or admin" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>

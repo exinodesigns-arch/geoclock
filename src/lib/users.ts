@@ -1,3 +1,4 @@
+
 'use client';
 
 export type UserRole = "admin" | "site-engineer" | "labor";
@@ -18,19 +19,20 @@ export type User = {
 const initialUsers: User[] = [
     { id: '1', laborId: 'admin', mobile: '1234567890', password: 'password', role: 'admin', name: 'Admin User' },
     { id: '2', laborId: 'engineer1', mobile: '1234567891', password: 'password', role: 'site-engineer', name: 'Site Engineer One'},
-    { id: '5', laborId: 'Mussed (Mason)', mobile: '9876543210', name: 'Mussed (Mason)', role: 'labor', wage: 1050 },
-    { id: '6', laborId: 'Sanidul (Helper)', mobile: '9876543211', name: 'Sanidul (Helper)', role: 'labor', wage: 700 },
-    { id: '7', laborId: 'Rasidul (Helper)', mobile: '9876543212', name: 'Rasidul (Helper)', role: 'labor', wage: 700 },
-    { id: '8', laborId: 'Mohabul (Helper)', mobile: '9876543213', name: 'Mohabul (Helper)', role: 'labor', wage: 700 },
-    { id: '9', laborId: 'Riyaz (Helper)', mobile: '9876543214', name: 'Riyaz (Helper)', role: 'labor', wage: 700 },
-    { id: '10', laborId: 'Firoz (Helper)', mobile: '9876543215', name: 'Firoz (Helper)', role: 'labor', wage: 700 },
-    { id: '11', laborId: 'Sahidul (Mason)', mobile: '9876543216', name: 'Sahidul (Mason)', role: 'labor', wage: 1000 },
-    { id: '12', laborId: 'Alom (Helper)', mobile: '9876543217', name: 'Alom (Helper)', role: 'labor', wage: 700 },
-    { id: '13', laborId: 'Bappi (HMason)', mobile: '9876543218', name: 'Bappi (HMason)', role: 'labor', wage: 1200 },
-    { id: '14', laborId: 'Rubbel (Helper)', mobile: '9876543219', name: 'Rubbel (Helper)', role: 'labor', wage: 700 },
-    { id: '15', laborId: 'Muzammil (Helper)', mobile: '9876543220', name: 'Muzammil (Helper)', role: 'labor', wage: 700 },
-    { id: '16', laborId: 'rajibul (Mason)', mobile: '9876543221', name: 'rajibul (Mason)', role: 'labor', wage: 700 },
+    { id: '5', laborId: 'Mussed', mobile: '9876543210', name: 'Mussed', role: 'labor', wage: 1050 },
+    { id: '6', laborId: 'Sanidul', mobile: '9876543211', name: 'Sanidul', role: 'labor', wage: 700 },
+    { id: '7', laborId: 'Rasidul', mobile: '9876543212', name: 'Rasidul', role: 'labor', wage: 700 },
+    { id: '8', laborId: 'Mohabul', mobile: '9876543213', name: 'Mohabul', role: 'labor', wage: 700 },
+    { id: '9', laborId: 'Riyaz', mobile: '9876543214', name: 'Riyaz', role: 'labor', wage: 700 },
+    { id: '10', laborId: 'Firoz', mobile: '9876543215', name: 'Firoz', role: 'labor', wage: 700 },
+    { id: '11', laborId: 'Sahidul', mobile: '9876543216', name: 'Sahidul', role: 'labor', wage: 1000 },
+    { id: '12', laborId: 'Alom', mobile: '9876543217', name: 'Alom', role: 'labor', wage: 700 },
+    { id: '13', laborId: 'Bappi', mobile: '9876543218', name: 'Bappi', role: 'labor', wage: 1200 },
+    { id: '14', laborId: 'Rubbel', mobile: '9876543219', name: 'Rubbel', role: 'labor', wage: 700 },
+    { id: '15', laborId: 'Muzammil', mobile: '9876543220', name: 'Muzammil', role: 'labor', wage: 700 },
+    { id: '16', laborId: 'rajibul', mobile: '9876543221', name: 'rajibul', role: 'labor', wage: 700 },
     { id: '17', laborId: 'New Labor', mobile: '5555555555', name: 'New Labor', role: 'labor', wage: 600 },
+    { id: '18', laborId: 'Labor Test', mobile: '55555-55555', name: 'Labor Test', role: 'labor', wage: 650 },
 ];
 
 
@@ -83,7 +85,7 @@ export const addUser = (user: Omit<User, 'id'>): User => {
     newUser.laborId = newUser.name;
     newUser.password = newUser.mobile;
   } else {
-    if (users.some(u => u.laborId.toLowerCase() === user.laborId.toLowerCase())) {
+    if (!user.laborId || users.some(u => u.laborId.toLowerCase() === user.laborId!.toLowerCase())) {
         throw new Error(`User with ID '${user.laborId}' already exists.`);
     }
     if (!newUser.password) {
