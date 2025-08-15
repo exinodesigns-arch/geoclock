@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { getAuthenticatedUser, getUsers, updateUser, type User } from "@/lib/users";
+import { getAuthenticatedUser, getUsers, updateUser, addUser, removeUser, type User } from "@/lib/users";
 import { useToast } from "@/hooks/use-toast";
 import type { AttendanceRecord } from "@/components/dashboard/DashboardClient";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -23,6 +23,13 @@ import {
 import { Badge } from "../ui/badge";
 import { Skeleton } from "../ui/skeleton";
 import Image from "next/image";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Trash2, Edit } from "lucide-react";
 
 type LaborReport = {
   user: User;
@@ -33,6 +40,17 @@ type LaborReport = {
   detailedRecords: AttendanceRecord[];
 };
 
+const userFormSchema = z.object({
+  name: z.string().min(1, "Name is required"),
+  laborId: z.string().min(1, "Labor ID is required"),
+  mobile: z.string().min(10, "Mobile number must be at least 10 digits"),
+  password: z.string().optional(),
+  role: z.enum(["admin", "site-engineer", "labor"]),
+  wage: z.coerce.number().min(0, "Wage must be a positive number").optional(),
+});
+
+type UserFormData = z.infer<typeof userFormSchema>;
+
 export function AttendanceManagerClient() {
   const [users, setUsers] = useState<User[]>([]);
   const [allRecords, setAllRecords] = useState<AttendanceRecord[]>([]);
@@ -40,6 +58,9 @@ export function AttendanceManagerClient() {
   const [reportData, setReportData] = useState<LaborReport[]>([]);
   const [wages, setWages] = useState<Record<string, string>>({});
   
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
+
   const router = useRouter();
   const { toast } = useToast();
 
@@ -81,6 +102,7 @@ export function AttendanceManagerClient() {
   };
 
   useEffect(() => {
+    if (isLoading) return;
     const laborUsers = users.filter((u) => u.role === "labor");
     const now = new Date();
     
@@ -108,7 +130,7 @@ export function AttendanceManagerClient() {
     });
 
     setReportData(reports);
-  }, [users, allRecords]);
+  }, [users, allRecords, isLoading]);
   
   const handleWageChange = (userId: string, value: string) => {
     setWages(prev => ({...prev, [userId]: value}));
@@ -125,23 +147,105 @@ export function AttendanceManagerClient() {
     toast({ title: "Wage Updated", description: `Daily wage for the user has been updated.` });
   };
 
+  // User Management Logic
+  const form = useForm<UserFormData>({
+    resolver: zodResolver(userFormSchema),
+    defaultValues: {
+      name: "",
+      laborId: "",
+      mobile: "",
+      password: "",
+      role: "labor",
+      wage: 0,
+    }
+  });
+  
+  const roleValue = form.watch('role');
+
+  const openAddDialog = () => {
+    setEditingUser(null);
+    form.reset({
+      name: "",
+      laborId: "",
+      mobile: "",
+      password: "",
+      role: "labor",
+      wage: 0,
+    });
+    setIsFormOpen(true);
+  };
+  
+  const openEditDialog = (user: User) => {
+    setEditingUser(user);
+    form.reset({
+      name: user.name,
+      laborId: user.laborId,
+      mobile: user.mobile,
+      password: "", // Keep password field blank for editing
+      role: user.role,
+      wage: user.wage || 0,
+    });
+    setIsFormOpen(true);
+  };
+
+  const handleFormSubmit = (values: UserFormData) => {
+    try {
+      if (editingUser) {
+        const updatePayload: Partial<User> & { id: string } = { ...values, id: editingUser.id };
+        if (!values.password) {
+          delete updatePayload.password;
+        }
+        updateUser(editingUser.id, updatePayload);
+        toast({ title: "User Updated", description: `${values.name} has been updated.` });
+      } else {
+        if (values.role !== 'labor' && !values.password) {
+            form.setError("password", { type: "manual", message: "Password is required for admins and engineers." });
+            return;
+        }
+        addUser(values);
+        toast({ title: "User Added", description: `${values.name} has been added.` });
+      }
+      setUsers(getUsers());
+      setIsFormOpen(false);
+      setEditingUser(null);
+    } catch (error: any) {
+      toast({ variant: "destructive", title: "Error", description: error.message });
+    }
+  };
+
+  const handleRemoveUser = (userId: string, userName: string) => {
+    const currentUser = getAuthenticatedUser();
+    if (currentUser?.id === userId) {
+      toast({ variant: "destructive", title: "Cannot remove self", description: "You cannot remove your own account." });
+      return;
+    }
+    if (confirm(`Are you sure you want to remove ${userName}?`)) {
+        removeUser(userId);
+        setUsers(getUsers());
+        toast({ variant: "destructive", title: "User Removed", description: `${userName} has been removed.` });
+    }
+  };
+
+
   if (isLoading) {
     return <Skeleton className="h-96 w-full" />;
   }
 
   return (
+    <>
     <Card>
       <CardHeader>
-        <CardTitle>Labor Attendance & Wages</CardTitle>
+        <CardTitle>Labor Management</CardTitle>
         <CardDescription>
-          View attendance summaries and manage daily wages for labor.
+          View attendance, manage wages, and administer users.
         </CardDescription>
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="summary">
-          <TabsList>
+          <TabsList className="grid w-full grid-cols-3">
             <TabsTrigger value="summary">Reports Summary</TabsTrigger>
             <TabsTrigger value="details">Detailed Logs</TabsTrigger>
+            <TabsTrigger value="users">User Management</TabsTrigger>
           </TabsList>
           <TabsContent value="summary" className="mt-4">
             <div className="rounded-md border">
@@ -181,12 +285,19 @@ export function AttendanceManagerClient() {
                       <TableCell>${monthlyPay.toFixed(2)}</TableCell>
                     </TableRow>
                   ))}
+                   {reportData.length === 0 && (
+                        <TableRow>
+                            <TableCell colSpan={6} className="h-24 text-center">
+                            No labor users found. Add them in the 'User Management' tab.
+                            </TableCell>
+                        </TableRow>
+                    )}
                 </TableBody>
               </Table>
             </div>
           </TabsContent>
           <TabsContent value="details" className="mt-4">
-            {reportData.map(({ user, detailedRecords }) => (
+            {reportData.length > 0 ? reportData.map(({ user, detailedRecords }) => (
                 <Card key={user.id} className="mb-4">
                     <CardHeader>
                         <CardTitle>{user.name}'s Log</CardTitle>
@@ -231,10 +342,146 @@ export function AttendanceManagerClient() {
                         ) : <p className="text-muted-foreground text-sm">No records found for this user.</p>}
                     </CardContent>
                 </Card>
-            ))}
+            )) : (
+                 <p className="text-muted-foreground text-center py-8 text-sm">No labor users to display logs for.</p>
+            )}
+          </TabsContent>
+          <TabsContent value="users" className="mt-4">
+             <Card>
+                <CardHeader className="flex flex-row items-center justify-between">
+                <div>
+                    <CardTitle>System Users</CardTitle>
+                    <CardDescription>Add, edit, or remove users.</CardDescription>
+                </div>
+                <Button onClick={openAddDialog}>Add User</Button>
+                </CardHeader>
+                <CardContent>
+                <div className="rounded-md border">
+                    <Table>
+                    <TableHeader>
+                        <TableRow>
+                        <TableHead>User Details</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead>Daily Wage</TableHead>
+                        <TableHead className="text-right">Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {users.length > 0 ? users.map((user) => (
+                        <TableRow key={user.id}>
+                            <TableCell>
+                            <div className="font-medium">{user.name}</div>
+                            <div className="text-sm text-muted-foreground">ID: {user.laborId} | Mobile: {user.mobile}</div>
+                            </TableCell>
+                            <TableCell><Badge variant="outline">{user.role}</Badge></TableCell>
+                            <TableCell>{user.role === 'labor' ? `$${user.wage || 0}` : 'N/A'}</TableCell>
+                            <TableCell className="text-right">
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => openEditDialog(user)}
+                            >
+                                <Edit className="h-4 w-4" />
+                            </Button>
+                            <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => handleRemoveUser(user.id, user.name)}
+                            >
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                            </TableCell>
+                        </TableRow>
+                        )) : (
+                        <TableRow>
+                            <TableCell colSpan={4} className="text-center h-24">No users found.</TableCell>
+                        </TableRow>
+                        )}
+                    </TableBody>
+                    </Table>
+                </div>
+                </CardContent>
+            </Card>
           </TabsContent>
         </Tabs>
       </CardContent>
     </Card>
+
+    <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
+        setIsFormOpen(isOpen);
+        if (!isOpen) {
+            setEditingUser(null);
+            form.reset();
+        }
+      }}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>{editingUser ? 'Edit User' : 'Add New User'}</DialogTitle>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4 py-4">
+              <FormField control={form.control} name="name" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Full Name</FormLabel>
+                  <FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="laborId" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Labor ID / Username</FormLabel>
+                  <FormControl><Input placeholder="e.g. L54321 or engineer1" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="mobile" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Mobile Number</FormLabel>
+                  <FormControl><Input placeholder="e.g. 9876543210" {...field} /></FormControl>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              <FormField control={form.control} name="role" render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Role</FormLabel>
+                  <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                    <FormControl><SelectTrigger><SelectValue placeholder="Select a role" /></SelectTrigger></FormControl>
+                    <SelectContent>
+                      <SelectItem value="labor">Labor</SelectItem>
+                      <SelectItem value="site-engineer">Site Engineer</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <FormMessage />
+                </FormItem>
+              )} />
+              {roleValue !== 'labor' && (
+                <FormField control={form.control} name="password" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Password</FormLabel>
+                    <FormControl><Input type="password" {...field} value={field.value ?? ""} placeholder={editingUser ? "Leave blank to keep unchanged" : "Set password"} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              )}
+              {roleValue === 'labor' && (
+                <FormField control={form.control} name="wage" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Daily Wage</FormLabel>
+                    <FormControl><Input type="number" placeholder="e.g. 700" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+              )}
+              <div className="flex justify-end pt-4">
+                <Button type="submit">{editingUser ? 'Update User' : 'Add User'}</Button>
+              </div>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
+
+    
