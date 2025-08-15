@@ -112,7 +112,6 @@ export default function DashboardClient() {
         });
       },
       (error) => {
-        console.error("Geolocation error:", error);
         toast({ variant: "destructive", title: "Geolocation Error", description: "Could not get your location. Please enable location services." });
       },
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
