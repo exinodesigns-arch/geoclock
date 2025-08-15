@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -41,7 +42,7 @@ type LaborReport = {
 
 const userFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
-  laborId: z.string().min(1, "Labor ID is required"),
+  laborId: z.string().optional(),
   mobile: z.string().min(10, "Mobile number must be at least 10 digits"),
   password: z.string().optional(),
   role: z.enum(["admin", "site-engineer", "labor"]),
@@ -211,7 +212,7 @@ export function AttendanceManagerClient() {
       setIsFormOpen(false);
       setEditingUser(null);
     } catch (error: any) {
-        form.setError("laborId", { type: "manual", message: error.message });
+        form.setError(roleValue !== 'labor' ? 'laborId' : 'name', { type: "manual", message: error.message });
     }
   };
 
@@ -426,13 +427,15 @@ export function AttendanceManagerClient() {
                   <FormMessage />
                 </FormItem>
               )} />
-              <FormField control={form.control} name="laborId" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Labor ID / Username</FormLabel>
-                  <FormControl><Input placeholder="e.g. L54321 or engineer1" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
+               {roleValue !== 'labor' && (
+                  <FormField control={form.control} name="laborId" render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Labor ID / Username</FormLabel>
+                      <FormControl><Input placeholder="e.g. L54321 or engineer1" {...field} value={field.value ?? ""} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+               )}
               <FormField control={form.control} name="mobile" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Mobile Number</FormLabel>
@@ -476,7 +479,7 @@ export function AttendanceManagerClient() {
                 <FormField control={form.control} name="wage" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Daily Wage</FormLabel>
-                    <FormControl><Input type="number" placeholder="e.g. 700" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : e.target.valueAsNumber)} /></FormControl>
+                    <FormControl><Input type="number" placeholder="e.g. 700" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : e.target.valueAsNumber)} value={field.value ?? ''} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
@@ -491,5 +494,3 @@ export function AttendanceManagerClient() {
     </>
   );
 }
-
-    

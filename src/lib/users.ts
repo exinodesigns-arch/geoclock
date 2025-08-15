@@ -33,6 +33,7 @@ const initialUsers: User[] = [
     { id: '16', laborId: 'rajibul', mobile: '9876543221', name: 'rajibul', role: 'labor', wage: 700 },
     { id: '17', laborId: 'New Labor', mobile: '5555555555', name: 'New Labor', role: 'labor', wage: 600 },
     { id: '18', laborId: 'Labor Test', mobile: '55555-55555', name: 'Labor Test', role: 'labor', wage: 650 },
+    { id: '19', laborId: 'labor123', mobile: '55555-55555', name: 'labor123', role: 'labor', wage: 500 },
 ];
 
 
@@ -45,9 +46,21 @@ const getStoredUsers = (): User[] => {
   try {
     const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
     if (storedUsers) {
-      return JSON.parse(storedUsers);
+      // Ensure all laborers have their name as laborId and mobile as password
+      const users = (JSON.parse(storedUsers) as User[]).map(u => {
+        if (u.role === 'labor') {
+          return {...u, laborId: u.name, password: u.mobile};
+        }
+        return u;
+      });
+      return users;
     } else {
-        const usersWithPasswords = initialUsers.map(u => ({...u, password: u.role === 'labor' ? u.mobile : u.password}));
+        const usersWithPasswords = initialUsers.map(u => {
+             if (u.role === 'labor') {
+                return {...u, laborId: u.name, password: u.mobile};
+             }
+             return u;
+        });
         localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersWithPasswords));
         return usersWithPasswords;
     }
@@ -55,7 +68,13 @@ const getStoredUsers = (): User[] => {
     console.error("Failed to parse users from localStorage", error);
   }
   
-  return initialUsers.map(u => ({...u, password: u.role === 'labor' ? u.mobile : u.password}));;
+  const defaultUsers = initialUsers.map(u => {
+    if (u.role === 'labor') {
+        return {...u, laborId: u.name, password: u.mobile};
+    }
+    return u;
+  });
+  return defaultUsers;
 };
 
 const setStoredUsers = (users: User[]) => {

@@ -212,7 +212,7 @@ export function AdminClient() {
       setIsFormOpen(false);
       setEditingUser(null);
     } catch (error: any) {
-        form.setError(roleValue === 'labor' ? 'name' : 'laborId', { type: "manual", message: error.message });
+        form.setError(roleValue !== 'labor' ? 'laborId' : 'name', { type: "manual", message: error.message });
     }
   };
 
