@@ -1,5 +1,5 @@
 
-import { AttendanceManagerClient } from "@/components/attendance-manager/AttendanceManagerClient";
+import { AdminDashboardClient } from "@/components/admin/AdminDashboardClient";
 import { Logo } from "@/components/icons/Logo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,8 @@ import { ArrowLeft } from "lucide-react";
 export default function AdminPage() {
   return (
     <main className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
-      <div className="w-full max-w-6xl space-y-8">
-        <header className="flex items-center justify-between gap-4">
+      <div className="w-full max-w-7xl space-y-8">
+        <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <Logo className="h-10 w-10 text-primary" />
             <div>
@@ -17,7 +17,7 @@ export default function AdminPage() {
                 Admin Dashboard
               </h1>
               <p className="text-muted-foreground">
-                Manage users, view reports, and configure settings.
+                Welcome! Here's an overview of your application.
               </p>
             </div>
           </div>
@@ -28,7 +28,7 @@ export default function AdminPage() {
             </Link>
           </Button>
         </header>
-        <AttendanceManagerClient />
+        <AdminDashboardClient />
       </div>
     </main>
   );
