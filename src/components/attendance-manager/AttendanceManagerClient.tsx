@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -212,7 +213,7 @@ export function AttendanceManagerClient() {
       setIsFormOpen(false);
       setEditingUser(null);
     } catch (error: any) {
-        form.setError(roleValue !== 'labor' ? 'laborId' : 'name', { type: "manual", message: error.message });
+        form.setError('name', { type: "manual", message: error.message });
     }
   };
 
@@ -430,8 +431,8 @@ export function AttendanceManagerClient() {
                {roleValue !== 'labor' && (
                   <FormField control={form.control} name="laborId" render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Labor ID / Username</FormLabel>
-                      <FormControl><Input placeholder="e.g. L54321 or engineer1" {...field} value={field.value ?? ""} /></FormControl>
+                      <FormLabel>Username</FormLabel>
+                      <FormControl><Input placeholder="e.g. engineer1" {...field} value={field.value ?? ""} /></FormControl>
                       <FormMessage />
                     </FormItem>
                   )} />

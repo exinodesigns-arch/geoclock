@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import { useState, useEffect } from "react";
@@ -212,7 +213,7 @@ export function AdminClient() {
       setIsFormOpen(false);
       setEditingUser(null);
     } catch (error: any) {
-        form.setError(roleValue !== 'labor' ? 'laborId' : 'name', { type: "manual", message: error.message });
+        form.setError('name', { type: "manual", message: error.message });
     }
   };
 

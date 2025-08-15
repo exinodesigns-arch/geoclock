@@ -46,14 +46,7 @@ const getStoredUsers = (): User[] => {
   try {
     const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
     if (storedUsers) {
-      // Ensure all laborers have their name as laborId and mobile as password
-      const users = (JSON.parse(storedUsers) as User[]).map(u => {
-        if (u.role === 'labor') {
-          return {...u, laborId: u.name, password: u.mobile};
-        }
-        return u;
-      });
-      return users;
+      return JSON.parse(storedUsers) as User[];
     } else {
         const usersWithPasswords = initialUsers.map(u => {
              if (u.role === 'labor') {
@@ -104,8 +97,8 @@ export const addUser = (user: Omit<User, 'id'>): User => {
     newUser.laborId = newUser.name;
     newUser.password = newUser.mobile;
   } else {
-    if (!user.laborId || users.some(u => u.laborId.toLowerCase() === user.laborId!.toLowerCase())) {
-        throw new Error(`User with ID '${user.laborId}' already exists.`);
+    if (!newUser.laborId || users.some(u => u.laborId.toLowerCase() === newUser.laborId!.toLowerCase())) {
+        throw new Error(`User with ID '${newUser.laborId}' already exists.`);
     }
     if (!newUser.password) {
         throw new Error('Password is required for admins and site engineers.');
@@ -175,7 +168,14 @@ export const getAuthenticatedUser = (): User | null => {
     }
     const userString = localStorage.getItem('geoclock_user');
     try {
-        return userString ? JSON.parse(userString) : null;
+        if (userString) {
+          const user = JSON.parse(userString);
+          // Re-fetch from master list to ensure data is up-to-date
+          const allUsers = getStoredUsers();
+          const freshUser = allUsers.find(u => u.id === user.id);
+          return freshUser || null;
+        }
+        return null;
     } catch(e) {
         return null;
     }

@@ -28,11 +28,7 @@ export default function DashboardPage() {
   }, [router]);
 
   const handleLogout = () => {
-    Object.keys(localStorage).forEach(key => {
-        if (key.startsWith('geoclock_')) {
-            localStorage.removeItem(key);
-        }
-    });
+    localStorage.removeItem("geoclock_user");
     router.push("/");
   };
   
