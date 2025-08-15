@@ -48,14 +48,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   const [selfie, setSelfie] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const updateAttendanceHistory = useCallback((newRecord: AttendanceRecord) => {
-    const historyString = localStorage.getItem("geoclock_attendance_history_all");
-    const history: AttendanceRecord[] = historyString ? JSON.parse(historyString) : [];
-    history.push(newRecord);
-    localStorage.setItem("geoclock_attendance_history_all", JSON.stringify(history));
-  }, []);
-
-  const handleSetWorksite = useCallback((location: { latitude: number; longitude: number }) => {
+  const handleSetWorksite = (location: { latitude: number; longitude: number }) => {
     const newWorksite = { ...location, radius: 100 }; // Default 100m radius
     setWorksite(newWorksite);
     localStorage.setItem("geoclock_worksite", JSON.stringify(newWorksite));
@@ -63,9 +56,9 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         title: "Worksite Set",
         description: "Your worksite has been successfully configured.",
     });
-  }, [toast]);
+  };
 
-  const handleClockIn = useCallback(() => {
+  const handleClockIn = () => {
     if (!selfie) {
         toast({
             variant: "destructive",
@@ -74,6 +67,15 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         });
         return;
     }
+    if (!isInsideGeofence) {
+        toast({
+            variant: "destructive",
+            title: "Outside Worksite",
+            description: "You must be inside the worksite to clock in.",
+        });
+        return;
+    }
+
     const now = Date.now();
     const newStatus: AttendanceStatus = "Clocked In";
     setAttendanceStatus(newStatus);
@@ -81,12 +83,16 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     
     const record = { status: newStatus, time: now, selfie };
     localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
-    updateAttendanceHistory({ ...record, userId: user.id });
+
+    const historyString = localStorage.getItem("geoclock_attendance_history_all");
+    const history: AttendanceRecord[] = historyString ? JSON.parse(historyString) : [];
+    history.push({ ...record, userId: user.id });
+    localStorage.setItem("geoclock_attendance_history_all", JSON.stringify(history));
     
     toast({ title: "Clocked In", description: `You've successfully clocked in.` });
-  }, [toast, selfie, user, updateAttendanceHistory]);
+  };
   
-  const handleClockOut = useCallback(() => {
+  const handleClockOut = () => {
     const now = Date.now();
     const newStatus: AttendanceStatus = "Clocked Out";
     setAttendanceStatus(newStatus);
@@ -95,14 +101,18 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     
     const record = { status: newStatus, time: now, selfie: null };
     localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
-    updateAttendanceHistory({ ...record, userId: user.id });
+    
+    const historyString = localStorage.getItem("geoclock_attendance_history_all");
+    const history: AttendanceRecord[] = historyString ? JSON.parse(historyString) : [];
+    history.push({ ...record, userId: user.id });
+    localStorage.setItem("geoclock_attendance_history_all", JSON.stringify(history));
 
     toast({ title: "Clocked Out", description: "You've successfully clocked out." });
-  }, [toast, user, updateAttendanceHistory]);
+  };
 
-  const handleSelfieTaken = useCallback((imageDataUrl: string) => {
+  const handleSelfieTaken = (imageDataUrl: string) => {
     setSelfie(imageDataUrl);
-  }, []);
+  };
 
   useEffect(() => {
     const savedWorksite = localStorage.getItem("geoclock_worksite");
@@ -115,8 +125,10 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         try {
             const {status, time, selfie: savedSelfie} = JSON.parse(savedAttendance);
             setAttendanceStatus(status);
-            setClockInTime(time);
-            setSelfie(savedSelfie);
+            if (status === 'Clocked In') {
+              setClockInTime(time);
+              setSelfie(savedSelfie);
+            }
         } catch (e) {
             console.error("Failed to parse attendance", e);
             localStorage.removeItem(`geoclock_attendance_${user.id}`);
