@@ -49,13 +49,15 @@ export function LoginForm() {
     const user = authenticateUser(values.laborId, values.password);
 
     if (user) {
-      // In a real app, you'd store the user session
-      console.log("Logged in as:", user);
       toast({
         title: "Login Successful",
         description: `Welcome, ${user.name}!`,
       });
-      router.push("/dashboard");
+      if (user.role === 'admin') {
+        router.push("/admin");
+      } else {
+        router.push("/dashboard");
+      }
     } else {
       toast({
         variant: "destructive",
@@ -70,7 +72,7 @@ export function LoginForm() {
       <CardHeader>
         <CardTitle className="text-2xl">Welcome to GeoClock</CardTitle>
         <CardDescription>
-          Enter your credentials to access your attendance dashboard.
+          Enter your credentials to access your dashboard.
         </CardDescription>
       </CardHeader>
       <Form {...form}>

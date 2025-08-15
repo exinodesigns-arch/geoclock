@@ -3,16 +3,28 @@
 
 import { Logo } from "@/components/icons/Logo";
 import { Button } from "@/components/ui/button";
-import { FileText, LogOut } from "lucide-react";
+import { FileText, LogOut, UserCog } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DashboardClient from "@/components/dashboard/DashboardClient";
+import { getAuthenticatedUser } from "@/lib/users";
+import { useEffect, useState } from "react";
+import type { User } from "@/lib/users";
 
 export default function DashboardPage() {
   const router = useRouter();
+  const [user, setUser] = useState<User | null>(null);
+
+  useEffect(() => {
+    const currentUser = getAuthenticatedUser();
+    if (!currentUser) {
+      router.push('/');
+    } else {
+      setUser(currentUser);
+    }
+  }, [router]);
 
   const handleLogout = () => {
-    // In a real app, you'd also clear server-side session
     Object.keys(localStorage).forEach(key => {
         if (key.startsWith('geoclock_')) {
             localStorage.removeItem(key);
@@ -20,6 +32,10 @@ export default function DashboardPage() {
     });
     router.push("/");
   };
+  
+  if (!user) {
+    return null; // or a loading spinner
+  }
 
   return (
     <main className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
@@ -37,6 +53,14 @@ export default function DashboardPage() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {user.role === 'admin' && (
+              <Button asChild variant="outline" size="sm">
+                <Link href="/admin">
+                  <UserCog className="mr-2 h-4 w-4" />
+                  Admin
+                </Link>
+              </Button>
+            )}
             <Button asChild variant="outline" size="sm">
               <Link href="/reports">
                 <FileText className="mr-2 h-4 w-4" />
