@@ -234,9 +234,9 @@ export function AdminClient() {
     <>
     <Card>
       <CardHeader>
-        <CardTitle>Labor Management</CardTitle>
+        <CardTitle>Site Reports & Management</CardTitle>
         <CardDescription>
-          View attendance, manage wages, and administer users.
+          View all labor attendance, manage wages, and administer users for this site location.
         </CardDescription>
       </CardHeader>
       <CardContent>
