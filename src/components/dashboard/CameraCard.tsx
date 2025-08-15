@@ -52,14 +52,19 @@ export function CameraCard({
       }
     }
   }, [stream]);
-  
+
   const startCamera = useCallback(async () => {
-    stopCamera();
+    // Ensure any existing camera stream is stopped before starting a new one.
+    if (stream) {
+      stopCamera();
+    }
+    
     if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
       setHasCameraPermission(false);
       return;
     }
-
+    
+    // Use 'user' for front camera (clock-in) and 'environment' for back camera (clock-out)
     const facingMode = isClockedIn ? "environment" : "user";
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
@@ -80,16 +85,19 @@ export function CameraCard({
         description: `Please enable camera permissions to ${isClockedIn ? 'clock out' : 'clock in'}.`,
       });
     }
-  }, [isClockedIn, stopCamera, toast]);
+  }, [isClockedIn, stopCamera, toast, stream]);
 
 
+  // This effect handles starting and stopping the camera when the component mounts/unmounts or the clock-in status changes.
   useEffect(() => {
     startCamera();
+
+    // The cleanup function will be called when the component unmounts or before the effect runs again.
     return () => {
       stopCamera();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isClockedIn]);
+  }, [isClockedIn]); // Rerun this effect only when clock-in status changes. startCamera is not needed here.
 
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
@@ -99,17 +107,15 @@ export function CameraCard({
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
       if (context) {
-        if (isClockedIn) {
-          // No flip for back camera
-        } else {
-          // Flip for selfie
+        // Flip the image horizontally for the selfie (user-facing camera)
+        if (!isClockedIn) {
           context.translate(canvas.width, 0);
           context.scale(-1, 1);
         }
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         const imageDataUrl = canvas.toDataURL("image/webp");
         onPhotoTaken(imageDataUrl);
-        stopCamera();
+        stopCamera(); // Stop the camera after taking a picture
       }
     }
   };
@@ -153,6 +159,7 @@ export function CameraCard({
             autoPlay
             playsInline
             muted
+             // Flip the video preview for the selfie to provide a mirror-like experience
             style={{ transform: !isClockedIn ? 'scaleX(-1)' : 'none' }}
           />
           <canvas ref={canvasRef} className="hidden" />
@@ -177,9 +184,9 @@ export function CameraCard({
           <Button
             onClick={startCamera}
             variant="outline"
-            disabled={isCameraOn}
+            disabled={isCameraOn || hasCameraPermission === false}
           >
-            Start Camera
+            Retry Camera
           </Button>
           <Button
             onClick={handleCapture}
