@@ -54,11 +54,7 @@ export function LoginForm() {
         title: "Login Successful",
         description: `Welcome, ${user.name}!`,
       });
-      if (user.role === 'admin') {
-        router.push("/admin");
-      } else {
-        router.push("/dashboard");
-      }
+      router.push("/dashboard");
     } else {
       toast({
         variant: "destructive",
