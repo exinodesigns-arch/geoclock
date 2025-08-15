@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { getUsers, addUser, removeUser, getAuthenticatedUser, type User, type UserRole } from "@/lib/users";
+import { getUsers, addUser, removeUser, updateUser, getAuthenticatedUser, type User } from "@/lib/users";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,19 +13,26 @@ import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { useToast } from "@/hooks/use-toast";
-import { Trash2 } from "lucide-react";
+import { Trash2, Edit } from "lucide-react";
 import { Badge } from "../ui/badge";
 
 const userFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
   laborId: z.string().min(1, "Labor ID is required"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  mobile: z.string().min(10, "Mobile number must be at least 10 digits"),
+  password: z.string().optional(),
   role: z.enum(["admin", "site-engineer", "labor"]),
+  wage: z.coerce.number().min(0, "Wage must be a positive number").optional(),
 });
+
+type UserFormData = z.infer<typeof userFormSchema>;
 
 export function AdminClient() {
   const [users, setUsers] = useState<User[]>([]);
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingUser, setEditingUser] = useState<User | null>(null);
   const router = useRouter();
   const { toast } = useToast();
 
@@ -39,40 +46,93 @@ export function AdminClient() {
     setUsers(getUsers());
   }, [router, toast]);
 
-  const form = useForm<z.infer<typeof userFormSchema>>({
+  const form = useForm<UserFormData>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
       name: "",
       laborId: "",
+      mobile: "",
       password: "",
       role: "labor",
+      wage: 0,
     },
   });
 
-  const handleAddUser = (values: z.infer<typeof userFormSchema>) => {
-    addUser(values);
+  useEffect(() => {
+    if (editingUser) {
+      form.reset({
+        name: editingUser.name,
+        laborId: editingUser.laborId,
+        mobile: editingUser.mobile,
+        password: editingUser.password || '',
+        role: editingUser.role,
+        wage: editingUser.wage || 0,
+      });
+    } else {
+      form.reset({
+        name: "",
+        laborId: "",
+        mobile: "",
+        password: "",
+        role: "labor",
+        wage: 0,
+      });
+    }
+  }, [editingUser, form]);
+
+
+  const handleFormSubmit = (values: UserFormData) => {
+    const userData = { ...values };
+    if (!userData.password) {
+      delete userData.password;
+    }
+    
+    if (editingUser) {
+      updateUser(editingUser.id, userData);
+      toast({ title: "User Updated", description: `${values.name} has been updated.` });
+    } else {
+      if (values.role !== 'labor' && !values.password) {
+          form.setError("password", { type: "manual", message: "Password is required for admins and engineers." });
+          return;
+      }
+      addUser(userData);
+      toast({ title: "User Added", description: `${values.name} has been added.` });
+    }
     setUsers(getUsers());
-    toast({ title: "User Added", description: `${values.name} has been added.` });
-    form.reset();
+    setIsFormOpen(false);
+    setEditingUser(null);
   };
 
   const handleRemoveUser = (userId: string, userName: string) => {
     const currentUser = getAuthenticatedUser();
-    if(currentUser?.id === userId) {
-        toast({ variant: "destructive", title: "Cannot remove self", description: "Admins cannot remove their own account." });
-        return;
+    if (currentUser?.id === userId) {
+      toast({ variant: "destructive", title: "Cannot remove self", description: "Admins cannot remove their own account." });
+      return;
     }
     removeUser(userId);
     setUsers(getUsers());
     toast({ variant: "destructive", title: "User Removed", description: `${userName} has been removed.` });
   };
+  
+  const openEditDialog = (user: User) => {
+    setEditingUser(user);
+    setIsFormOpen(true);
+  };
+  
+  const openAddDialog = () => {
+    setEditingUser(null);
+    setIsFormOpen(true);
+  };
 
   return (
-    <div className="grid gap-6 md:grid-cols-2">
+    <div className="space-y-6">
       <Card>
-        <CardHeader>
-          <CardTitle>User List</CardTitle>
-          <CardDescription>View and manage existing users.</CardDescription>
+        <CardHeader className="flex flex-row items-center justify-between">
+            <div>
+              <CardTitle>User List</CardTitle>
+              <CardDescription>View and manage existing users.</CardDescription>
+            </div>
+             <Button onClick={openAddDialog}>Add User</Button>
         </CardHeader>
         <CardContent>
           <div className="rounded-md border">
@@ -81,18 +141,27 @@ export function AdminClient() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Role</TableHead>
-                  <TableHead className="text-right">Action</TableHead>
+                  <TableHead>Daily Wage</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {users.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell>
-                        <div className="font-medium">{user.name}</div>
-                        <div className="text-sm text-muted-foreground">{user.laborId}</div>
+                      <div className="font-medium">{user.name}</div>
+                      <div className="text-sm text-muted-foreground">{user.laborId} | {user.mobile}</div>
                     </TableCell>
                     <TableCell><Badge variant="outline">{user.role}</Badge></TableCell>
+                    <TableCell>{user.role === 'labor' ? `$${user.wage || 0}` : 'N/A'}</TableCell>
                     <TableCell className="text-right">
+                       <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => openEditDialog(user)}
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="icon"
@@ -108,65 +177,43 @@ export function AdminClient() {
           </div>
         </CardContent>
       </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>Add New User</CardTitle>
-          <CardDescription>Create a new user account.</CardDescription>
-        </CardHeader>
-        <Form {...form}>
-          <form onSubmit={form.handleSubmit(handleAddUser)}>
-            <CardContent className="space-y-4">
-              <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
+
+      <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
+          setIsFormOpen(isOpen);
+          if (!isOpen) setEditingUser(null);
+      }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editingUser ? 'Edit User' : 'Add New User'}</DialogTitle>
+          </DialogHeader>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
+               <FormField control={form.control} name="name" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Full Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="John Doe" {...field} />
-                    </FormControl>
+                    <FormControl><Input placeholder="John Doe" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="laborId"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Labor ID</FormLabel>
-                    <FormControl>
-                      <Input placeholder="L54321" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="password"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Password</FormLabel>
-                    <FormControl>
-                      <Input type="password" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="role"
-                render={({ field }) => (
+                )} />
+                <FormField control={form.control} name="laborId" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Labor ID</FormLabel>
+                        <FormControl><Input placeholder="L54321" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                <FormField control={form.control} name="mobile" render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Mobile Number (used as password for labor)</FormLabel>
+                        <FormControl><Input placeholder="9876543210" {...field} /></FormControl>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+                 <FormField control={form.control} name="role" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Role</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a role" />
-                        </SelectTrigger>
-                      </FormControl>
+                      <FormControl><SelectTrigger><SelectValue placeholder="Select a role" /></SelectTrigger></FormControl>
                       <SelectContent>
                         <SelectItem value="labor">Labor</SelectItem>
                         <SelectItem value="site-engineer">Site Engineer</SelectItem>
@@ -175,15 +222,32 @@ export function AdminClient() {
                     </Select>
                     <FormMessage />
                   </FormItem>
+                )} />
+                {form.watch("role") !== 'labor' && (
+                     <FormField control={form.control} name="password" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Password</FormLabel>
+                            <FormControl><Input type="password" {...field} placeholder={editingUser ? "Leave blank to keep unchanged" : ""} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
                 )}
-              />
-            </CardContent>
-            <CardFooter>
-              <Button type="submit">Add User</Button>
-            </CardFooter>
-          </form>
-        </Form>
-      </Card>
+                {form.watch("role") === 'labor' && (
+                     <FormField control={form.control} name="wage" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Daily Wage</FormLabel>
+                            <FormControl><Input type="number" placeholder="e.g. 700" {...field} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
+                )}
+               <DialogFooter>
+                 <Button type="submit">{editingUser ? 'Update User' : 'Add User'}</Button>
+               </DialogFooter>
+            </form>
+          </Form>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

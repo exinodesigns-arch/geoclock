@@ -6,7 +6,8 @@ export type UserRole = "admin" | "site-engineer" | "labor";
 export type User = {
   id: string;
   laborId: string;
-  password: string; 
+  password?: string; // Can be optional now
+  mobile: string;
   role: UserRole;
   name: string;
   wage?: number; // Daily wage
@@ -15,21 +16,22 @@ export type User = {
 // NOTE: In a real application, passwords should be securely hashed and not stored in plain text.
 // This is for demonstration purposes only.
 const initialUsers: User[] = [
-    { id: '1', laborId: 'admin', password: 'password', role: 'admin', name: 'Admin User' },
-    { id: '2', laborId: 'engineer1', password: 'password', role: 'site-engineer', name: 'Site Engineer One'},
-    { id: '5', laborId: 'mussed', password: 'password', role: 'labor', name: 'Mussed (Mason)', wage: 1050 },
-    { id: '6', laborId: 'sanidul', password: 'password', role: 'labor', name: 'Sanidul (Helper)', wage: 700 },
-    { id: '7', laborId: 'rasidul', password: 'password', role: 'labor', name: 'Rasidul (Helper)', wage: 700 },
-    { id: '8', laborId: 'mohabul', password: 'password', role: 'labor', name: 'Mohabul (Helper)', wage: 700 },
-    { id: '9', laborId: 'riyaz', password: 'password', role: 'labor', name: 'Riyaz (Helper)', wage: 700 },
-    { id: '10', laborId: 'firoz', password: 'password', role: 'labor', name: 'Firoz (Helper)', wage: 700 },
-    { id: '11', laborId: 'sahidul', password: 'password', role: 'labor', name: 'Sahidul (Mason)', wage: 1000 },
-    { id: '12', laborId: 'alom', password: 'password', role: 'labor', name: 'Alom (Helper)', wage: 700 },
-    { id: '13', laborId: 'bappi', password: 'password', role: 'labor', name: 'Bappi (HMason)', wage: 1200 },
-    { id: '14', laborId: 'rubbel', password: 'password', role: 'labor', name: 'Rubbel (Helper)', wage: 700 },
-    { id: '15', laborId: 'muzammil', password: 'password', role: 'labor', name: 'Muzammil (Helper)', wage: 700 },
-    { id: '16', laborId: 'rajibul', password: 'password', role: 'labor', name: 'rajibul (Mason)', wage: 700 },
+    { id: '1', laborId: 'admin', mobile: '1234567890', password: 'password', role: 'admin', name: 'Admin User' },
+    { id: '2', laborId: 'engineer1', mobile: '1234567891', password: 'password', role: 'site-engineer', name: 'Site Engineer One'},
+    { id: '5', laborId: 'mussed', mobile: '9876543210', name: 'Mussed (Mason)', role: 'labor', wage: 1050 },
+    { id: '6', laborId: 'sanidul', mobile: '9876543211', name: 'Sanidul (Helper)', role: 'labor', wage: 700 },
+    { id: '7', laborId: 'rasidul', mobile: '9876543212', name: 'Rasidul (Helper)', role: 'labor', wage: 700 },
+    { id: '8', laborId: 'mohabul', mobile: '9876543213', name: 'Mohabul (Helper)', role: 'labor', wage: 700 },
+    { id: '9', laborId: 'riyaz', mobile: '9876543214', name: 'Riyaz (Helper)', role: 'labor', wage: 700 },
+    { id: '10', laborId: 'firoz', mobile: '9876543215', name: 'Firoz (Helper)', role: 'labor', wage: 700 },
+    { id: '11', laborId: 'sahidul', mobile: '9876543216', name: 'Sahidul (Mason)', role: 'labor', wage: 1000 },
+    { id: '12', laborId: 'alom', mobile: '9876543217', name: 'Alom (Helper)', role: 'labor', wage: 700 },
+    { id: '13', laborId: 'bappi', mobile: '9876543218', name: 'Bappi (HMason)', role: 'labor', wage: 1200 },
+    { id: '14', laborId: 'rubbel', mobile: '9876543219', name: 'Rubbel (Helper)', role: 'labor', wage: 700 },
+    { id: '15', laborId: 'muzammil', mobile: '9876543220', name: 'Muzammil (Helper)', role: 'labor', wage: 700 },
+    { id: '16', laborId: 'rajibul', mobile: '9876543221', name: 'rajibul (Mason)', role: 'labor', wage: 700 },
 ];
+
 
 const USERS_STORAGE_KEY = 'geoclock_users';
 
@@ -68,7 +70,7 @@ export const addUser = (user: Omit<User, 'id'>): User => {
   return newUser;
 };
 
-export const updateUser = (userId: string, updates: Partial<User>): User | null => {
+export const updateUser = (userId: string, updates: Partial<Omit<User, 'id'>>): User | null => {
     const users = getStoredUsers();
     const userIndex = users.findIndex(user => user.id === userId);
     if (userIndex === -1) {
@@ -88,7 +90,15 @@ export const removeUser = (userId: string): void => {
 
 export const authenticateUser = (laborId: string, password: string): User | null => {
     const users = getStoredUsers();
-    const user = users.find(u => u.laborId === laborId && u.password === password);
+    const user = users.find(u => {
+        if (u.laborId !== laborId) return false;
+        // Admins/Engineers can use their main password, labors use their mobile number.
+        if (u.role === 'admin' || u.role === 'site-engineer') {
+            return u.password === password;
+        }
+        return u.mobile === password;
+    });
+
     if(user) {
         if (typeof window !== 'undefined') {
             localStorage.setItem('geoclock_user', JSON.stringify(user));

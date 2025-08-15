@@ -1,3 +1,4 @@
+
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -62,7 +63,7 @@ export function LoginForm() {
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: "Invalid Labor ID or password.",
+        description: "Invalid Labor ID or password/mobile number.",
       });
     }
   }
@@ -72,7 +73,7 @@ export function LoginForm() {
       <CardHeader>
         <CardTitle className="text-2xl">Welcome to GeoClock</CardTitle>
         <CardDescription>
-          Enter your credentials to access your dashboard.
+          Enter your credentials to access your dashboard. Labors can use their mobile number as the password.
         </CardDescription>
       </CardHeader>
       <Form {...form}>
@@ -85,7 +86,7 @@ export function LoginForm() {
                 <FormItem>
                   <FormLabel>Labor ID</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., L12345" {...field} />
+                    <Input placeholder="e.g., L12345 or your name" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -96,7 +97,7 @@ export function LoginForm() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password</FormLabel>
+                  <FormLabel>Password or Mobile Number</FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" {...field} />
                   </FormControl>
