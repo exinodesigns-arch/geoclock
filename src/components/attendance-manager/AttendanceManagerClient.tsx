@@ -51,6 +51,7 @@ const userFormSchema = z.object({
 type UserFormData = z.infer<typeof userFormSchema>;
 
 export function AttendanceManagerClient() {
+  const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [users, setUsers] = useState<User[]>([]);
   const [allRecords, setAllRecords] = useState<AttendanceRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -64,12 +65,13 @@ export function AttendanceManagerClient() {
   const { toast } = useToast();
 
   useEffect(() => {
-    const currentUser = getAuthenticatedUser();
-    if (!currentUser || (currentUser.role !== "admin" && currentUser.role !== "site-engineer")) {
+    const user = getAuthenticatedUser();
+    if (!user || (user.role !== "admin" && user.role !== "site-engineer")) {
       toast({ variant: "destructive", title: "Unauthorized", description: "You do not have access to this page." });
       router.push("/dashboard");
       return;
     }
+    setCurrentUser(user);
 
     const allUsers = getUsers();
     setUsers(allUsers);
@@ -82,31 +84,37 @@ export function AttendanceManagerClient() {
     });
     setWages(initialWages);
 
-    const recordsString = localStorage.getItem("geoclock_attendance_history_all");
-    const records: AttendanceRecord[] = recordsString ? JSON.parse(recordsString) : [];
-    setAllRecords(records);
+    try {
+        const recordsString = localStorage.getItem("geoclock_attendance_history_all");
+        const records: AttendanceRecord[] = recordsString ? JSON.parse(recordsString) : [];
+        setAllRecords(records);
+    } catch(e) {
+        console.error("Failed to parse attendance history", e);
+        setAllRecords([]);
+    }
     
     setIsLoading(false);
   }, [router, toast]);
-
-  const calculateDaysWorked = (records: AttendanceRecord[]): number => {
-    const clockInDays = new Set<string>();
-    records.forEach(record => {
-      if (record.status === "Clocked In") {
-        const day = format(startOfDay(new Date(record.time)), 'yyyy-MM-dd');
-        clockInDays.add(day);
-      }
-    });
-    return clockInDays.size;
-  };
-
+  
   useEffect(() => {
-    if (isLoading) return;
+    if (isLoading || !users.length) return;
+
     const laborUsers = users.filter((u) => u.role === "labor");
     const now = new Date();
     
     const weeklyInterval = { start: startOfWeek(now), end: endOfWeek(now) };
     const monthlyInterval = { start: startOfMonth(now), end: endOfMonth(now) };
+
+    const calculateDaysWorked = (records: AttendanceRecord[]): number => {
+        const clockInDays = new Set<string>();
+        records.forEach(record => {
+            if (record.status === "Clocked In") {
+                const day = format(startOfDay(new Date(record.time)), 'yyyy-MM-dd');
+                clockInDays.add(day);
+            }
+        });
+        return clockInDays.size;
+    };
 
     const reports = laborUsers.map((user) => {
       const userRecords = allRecords.filter((r) => r.userId === user.id);
@@ -142,11 +150,10 @@ export function AttendanceManagerClient() {
       return;
     }
     updateUser(userId, { wage: newWage });
-    setUsers(getUsers()); // refresh users state
+    setUsers(getUsers());
     toast({ title: "Wage Updated", description: `Daily wage for the user has been updated.` });
   };
 
-  // User Management Logic
   const form = useForm<UserFormData>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
@@ -180,7 +187,7 @@ export function AttendanceManagerClient() {
       name: user.name,
       laborId: user.laborId,
       mobile: user.mobile,
-      password: "", // Keep password field blank for editing
+      password: "",
       role: user.role,
       wage: user.wage || 0,
     });
@@ -190,17 +197,13 @@ export function AttendanceManagerClient() {
   const handleFormSubmit = (values: UserFormData) => {
     try {
       if (editingUser) {
-        const updatePayload: Partial<User> & { id: string } = { ...values, id: editingUser.id };
+        const updatePayload: Partial<User> = { ...values };
         if (!values.password) {
           delete updatePayload.password;
         }
         updateUser(editingUser.id, updatePayload);
         toast({ title: "User Updated", description: `${values.name} has been updated.` });
       } else {
-        if (values.role !== 'labor' && !values.password) {
-            form.setError("password", { type: "manual", message: "Password is required for admins and engineers." });
-            return;
-        }
         addUser(values);
         toast({ title: "User Added", description: `${values.name} has been added.` });
       }
@@ -208,23 +211,21 @@ export function AttendanceManagerClient() {
       setIsFormOpen(false);
       setEditingUser(null);
     } catch (error: any) {
-      toast({ variant: "destructive", title: "Error", description: error.message });
+        form.setError("laborId", { type: "manual", message: error.message });
     }
   };
 
   const handleRemoveUser = (userId: string, userName: string) => {
-    const currentUser = getAuthenticatedUser();
     if (currentUser?.id === userId) {
       toast({ variant: "destructive", title: "Cannot remove self", description: "You cannot remove your own account." });
       return;
     }
-    if (confirm(`Are you sure you want to remove ${userName}?`)) {
+    if (confirm(`Are you sure you want to remove ${userName}? This action cannot be undone.`)) {
         removeUser(userId);
         setUsers(getUsers());
         toast({ variant: "destructive", title: "User Removed", description: `${userName} has been removed.` });
     }
   };
-
 
   if (isLoading) {
     return <Skeleton className="h-96 w-full" />;
@@ -236,7 +237,7 @@ export function AttendanceManagerClient() {
       <CardHeader>
         <CardTitle>Labor Management</CardTitle>
         <CardDescription>
-          View attendance, manage wages, and administer users.
+          View attendance, manage wages, and administer labor users.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -260,7 +261,7 @@ export function AttendanceManagerClient() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {reportData.map(({ user, weeklyDays, weeklyPay, monthlyDays, monthlyPay }) => (
+                  {reportData.length > 0 ? reportData.map(({ user, weeklyDays, weeklyPay, monthlyDays, monthlyPay }) => (
                     <TableRow key={user.id}>
                       <TableCell>
                           <div className="font-medium">{user.name}</div>
@@ -283,14 +284,13 @@ export function AttendanceManagerClient() {
                       <TableCell>{monthlyDays}</TableCell>
                       <TableCell>${monthlyPay.toFixed(2)}</TableCell>
                     </TableRow>
-                  ))}
-                   {reportData.length === 0 && (
-                        <TableRow>
-                            <TableCell colSpan={6} className="h-24 text-center">
-                            No labor users found. Add them in the 'User Management' tab.
-                            </TableCell>
-                        </TableRow>
-                    )}
+                  )) : (
+                    <TableRow>
+                        <TableCell colSpan={6} className="h-24 text-center">
+                        No labor users found. Add them in the 'User Management' tab.
+                        </TableCell>
+                    </TableRow>
+                  )}
                 </TableBody>
               </Table>
             </div>
@@ -313,7 +313,7 @@ export function AttendanceManagerClient() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {detailedRecords.sort((a,b) => b.time - a.time).map((rec, idx) => (
+                                        {detailedRecords.sort((a,b) => new Date(b.time).getTime() - new Date(a.time).getTime()).map((rec, idx) => (
                                             <TableRow key={idx}>
                                                 <TableCell>
                                                     <Badge variant={rec.status === 'Clocked In' ? 'default' : 'secondary'} className={rec.status === 'Clocked In' ? 'bg-green-600' : ''}>{rec.status}</Badge>
@@ -349,8 +349,8 @@ export function AttendanceManagerClient() {
              <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                    <CardTitle>System Users</CardTitle>
-                    <CardDescription>Add, edit, or remove users.</CardDescription>
+                    <CardTitle>Labor Users</CardTitle>
+                    <CardDescription>Add, edit, or remove labor users.</CardDescription>
                 </div>
                 <Button onClick={openAddDialog}>Add User</Button>
                 </CardHeader>
@@ -366,14 +366,14 @@ export function AttendanceManagerClient() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {users.length > 0 ? users.map((user) => (
+                        {users.filter(u => u.role === 'labor').length > 0 ? users.filter(u => u.role === 'labor').map((user) => (
                         <TableRow key={user.id}>
                             <TableCell>
                             <div className="font-medium">{user.name}</div>
                             <div className="text-sm text-muted-foreground">ID: {user.laborId} | Mobile: {user.mobile}</div>
                             </TableCell>
                             <TableCell><Badge variant="outline">{user.role}</Badge></TableCell>
-                            <TableCell>{user.role === 'labor' ? `$${user.wage || 0}` : 'N/A'}</TableCell>
+                            <TableCell>{user.role === 'labor' && user.wage ? `$${user.wage.toFixed(2)}` : 'N/A'}</TableCell>
                             <TableCell className="text-right">
                             <Button
                                 variant="ghost"
@@ -393,7 +393,7 @@ export function AttendanceManagerClient() {
                         </TableRow>
                         )) : (
                         <TableRow>
-                            <TableCell colSpan={4} className="text-center h-24">No users found.</TableCell>
+                            <TableCell colSpan={4} className="text-center h-24">No labor users found.</TableCell>
                         </TableRow>
                         )}
                     </TableBody>
@@ -443,12 +443,21 @@ export function AttendanceManagerClient() {
               <FormField control={form.control} name="role" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Role</FormLabel>
-                  <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                   <Select 
+                        onValueChange={field.onChange} 
+                        value={field.value} 
+                        defaultValue="labor"
+                        disabled={currentUser?.role !== 'admin'}
+                    >
                     <FormControl><SelectTrigger><SelectValue placeholder="Select a role" /></SelectTrigger></FormControl>
                     <SelectContent>
-                      <SelectItem value="labor">Labor</SelectItem>
-                      <SelectItem value="site-engineer">Site Engineer</SelectItem>
-                      <SelectItem value="admin">Admin</SelectItem>
+                        <SelectItem value="labor">Labor</SelectItem>
+                        {currentUser?.role === 'admin' && (
+                           <>
+                             <SelectItem value="site-engineer">Site Engineer</SelectItem>
+                             <SelectItem value="admin">Admin</SelectItem>
+                           </>
+                        )}
                     </SelectContent>
                   </Select>
                   <FormMessage />
@@ -467,7 +476,7 @@ export function AttendanceManagerClient() {
                 <FormField control={form.control} name="wage" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Daily Wage</FormLabel>
-                    <FormControl><Input type="number" placeholder="e.g. 700" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl>
+                    <FormControl><Input type="number" placeholder="e.g. 700" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : e.target.valueAsNumber)} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
@@ -482,3 +491,5 @@ export function AttendanceManagerClient() {
     </>
   );
 }
+
+    

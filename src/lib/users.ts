@@ -1,4 +1,3 @@
-
 'use client';
 
 export type UserRole = "admin" | "site-engineer" | "labor";
@@ -43,15 +42,16 @@ const getStoredUsers = (): User[] => {
     const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
     if (storedUsers) {
       return JSON.parse(storedUsers);
+    } else {
+        const usersWithPasswords = initialUsers.map(u => ({...u, password: u.role === 'labor' ? u.mobile : u.password}));
+        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersWithPasswords));
+        return usersWithPasswords;
     }
   } catch (error) {
     console.error("Failed to parse users from localStorage", error);
   }
   
-  // Set password for labors to be their mobile number on first run
-  const usersWithPasswords = initialUsers.map(u => ({...u, password: u.role === 'labor' ? u.mobile : u.password}));
-  localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersWithPasswords));
-  return usersWithPasswords;
+  return initialUsers.map(u => ({...u, password: u.role === 'labor' ? u.mobile : u.password}));;
 };
 
 const setStoredUsers = (users: User[]) => {
@@ -71,7 +71,6 @@ export const getUserById = (userId: string): User | undefined => {
 
 export const addUser = (user: Omit<User, 'id'>): User => {
   const users = getStoredUsers();
-  // Check for duplicate laborId
   if (users.some(u => u.laborId.toLowerCase() === user.laborId.toLowerCase())) {
       throw new Error(`User with ID '${user.laborId}' already exists.`);
   }
@@ -81,8 +80,6 @@ export const addUser = (user: Omit<User, 'id'>): User => {
     id: new Date().toISOString() + Math.random(),
   };
 
-  // If role is labor, set password to mobile number.
-  // Otherwise, a password must be provided.
   if (newUser.role === 'labor') {
     newUser.password = newUser.mobile;
   } else if (!newUser.password) {
@@ -95,13 +92,12 @@ export const addUser = (user: Omit<User, 'id'>): User => {
 };
 
 export const updateUser = (userId: string, updates: Partial<Omit<User, 'id'>>): User | null => {
-    const users = getStoredUsers();
+    let users = getStoredUsers();
     const userIndex = users.findIndex(user => user.id === userId);
     if (userIndex === -1) {
         return null;
     }
     
-    // Check for duplicate laborId if it's being changed
     if (updates.laborId && users.some(u => u.id !== userId && u.laborId.toLowerCase() === updates.laborId?.toLowerCase())) {
         throw new Error(`User with ID '${updates.laborId}' already exists.`);
     }
@@ -109,26 +105,17 @@ export const updateUser = (userId: string, updates: Partial<Omit<User, 'id'>>): 
     const originalUser = users[userIndex];
     const updatedUser = { ...originalUser, ...updates };
 
-    // Handle password logic
-    if (updates.role && updates.role !== originalUser.role) {
-      // Role changed
-      if (updates.role === 'labor') {
+    // If role is changed to 'labor', password becomes mobile.
+    if (updates.role === 'labor' && originalUser.role !== 'labor') {
         updatedUser.password = updatedUser.mobile;
-      } else {
-        // If changing to admin/engineer, password might need to be explicitly set.
-        // If `updates.password` is not provided, we keep the old one for now,
-        // but the form should ideally handle this.
-        updatedUser.password = updates.password || originalUser.password;
-      }
-    } else {
-      // Role did not change
-      if (updatedUser.role === 'labor' && updates.mobile) {
-        updatedUser.password = updates.mobile; // Update password if mobile changes for labor
-      } else if (updatedUser.role !== 'labor' && updates.password) {
-        updatedUser.password = updates.password; // Update password if explicitly provided for non-labor
-      } else {
-        updatedUser.password = originalUser.password; // Keep old password
-      }
+    } 
+    // If role is 'labor' and mobile is updated, password updates too.
+    else if (updatedUser.role === 'labor' && updates.mobile) {
+        updatedUser.password = updates.mobile;
+    }
+    // If a password is provided for non-labor roles, update it.
+    else if (updates.password && updatedUser.role !== 'labor') {
+        updatedUser.password = updates.password;
     }
     
     users[userIndex] = updatedUser;
@@ -151,11 +138,7 @@ export const authenticateUser = (laborId: string, password: string): User | null
         return null;
     }
     
-    // For labor roles, password is the mobile number.
-    // For other roles, it's the specific password.
-    const isPasswordCorrect = user.role === 'labor' 
-        ? user.mobile === password 
-        : user.password === password;
+    const isPasswordCorrect = user.password === password;
 
     if(isPasswordCorrect) {
         if (typeof window !== 'undefined') {
@@ -171,5 +154,11 @@ export const getAuthenticatedUser = (): User | null => {
         return null;
     }
     const userString = localStorage.getItem('geoclock_user');
-    return userString ? JSON.parse(userString) : null;
+    try {
+        return userString ? JSON.parse(userString) : null;
+    } catch(e) {
+        return null;
+    }
 }
+
+    

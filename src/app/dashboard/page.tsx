@@ -27,7 +27,6 @@ export default function DashboardPage() {
   }, [router]);
 
   const handleLogout = () => {
-    // Clear all app-specific local storage
     Object.keys(localStorage).forEach(key => {
         if (key.startsWith('geoclock_')) {
             localStorage.removeItem(key);
@@ -40,7 +39,7 @@ export default function DashboardPage() {
     return (
       <div className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
          <div className="w-full max-w-2xl space-y-8">
-            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-24 w-full" />
             <Skeleton className="h-64 w-full" />
          </div>
       </div>
@@ -54,7 +53,7 @@ export default function DashboardPage() {
   return (
     <main className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
       <div className="w-full max-w-2xl space-y-8">
-        <header className="flex items-center justify-between gap-4">
+        <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <Logo className="h-10 w-10 text-primary" />
             <div>
@@ -102,3 +101,5 @@ export default function DashboardPage() {
     </main>
   );
 }
+
+    
