@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { getAuthenticatedUser } from "@/lib/users";
 
 export function ReportsClient() {
-  const [attendanceHistory, setAttendanceHistory] = useState<AttendanceRecord[]>([]);
+  const [attendanceHistory, setAttendanceHistory] = useState<Omit<AttendanceRecord, 'userId'>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -18,12 +18,20 @@ export function ReportsClient() {
         return;
     }
 
-    const historyString = localStorage.getItem("geoclock_attendance_history_all");
-    if (historyString) {
-      const allHistory: AttendanceRecord[] = JSON.parse(historyString);
-      const userHistory = allHistory.filter(record => record.userId === user.id);
-      setAttendanceHistory(userHistory.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()));
+    try {
+        const historyString = localStorage.getItem("geoclock_attendance_history_all");
+        if (historyString) {
+          const allHistory: AttendanceRecord[] = JSON.parse(historyString);
+          const userHistory = allHistory
+            .filter(record => record.userId === user.id)
+            .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
+          setAttendanceHistory(userHistory);
+        }
+    } catch(e) {
+        console.error("Failed to parse attendance history", e);
+        setAttendanceHistory([]);
     }
+    
     setIsLoading(false);
   }, []);
 

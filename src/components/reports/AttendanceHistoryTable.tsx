@@ -27,17 +27,32 @@ export function AttendanceHistoryTable({
 }: AttendanceHistoryTableProps) {
   if (isLoading) {
     return (
-      <div className="space-y-2">
-        {[...Array(5)].map((_, i) => (
-          <Skeleton key={i} className="h-12 w-full" />
-        ))}
+      <div className="rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-[100px]">Event</TableHead>
+                <TableHead>Date & Time</TableHead>
+                <TableHead className="text-center">Selfie</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+            {[...Array(5)].map((_, i) => (
+              <TableRow key={i}>
+                <TableCell><Skeleton className="h-6 w-24" /></TableCell>
+                <TableCell><Skeleton className="h-6 w-48" /></TableCell>
+                <TableCell className="flex justify-center"><Skeleton className="h-10 w-10 rounded-full" /></TableCell>
+              </TableRow>
+            ))}
+            </TableBody>
+          </Table>
       </div>
     );
   }
 
   if (records.length === 0) {
     return (
-      <div className="text-center text-muted-foreground py-8">
+      <div className="text-center text-muted-foreground py-8 border rounded-md">
         No attendance records found.
       </div>
     );
@@ -48,7 +63,7 @@ export function AttendanceHistoryTable({
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[100px]">Event</TableHead>
+            <TableHead className="w-[120px]">Event</TableHead>
             <TableHead>Date & Time</TableHead>
             <TableHead className="text-center">Selfie</TableHead>
           </TableRow>
@@ -61,13 +76,13 @@ export function AttendanceHistoryTable({
                   variant={
                     record.status === "Clocked In" ? "default" : "secondary"
                   }
-                  className={record.status === "Clocked In" ? "bg-green-600" : ""}
+                  className={record.status === "Clocked In" ? "bg-green-600 hover:bg-green-600/90" : ""}
                 >
                   {record.status === "Clocked In" ? <LogIn className="mr-2 h-4 w-4"/> : <LogOut className="mr-2 h-4 w-4"/>}
                   {record.status}
                 </Badge>
               </TableCell>
-              <TableCell>
+              <TableCell className="font-medium">
                 {record.time
                   ? format(new Date(record.time), "PPP p")
                   : "N/A"}
@@ -79,7 +94,7 @@ export function AttendanceHistoryTable({
                     alt={`Selfie for clock-in at ${record.time}`}
                     width={40}
                     height={40}
-                    className="rounded-full mx-auto"
+                    className="rounded-full mx-auto border"
                     data-ai-hint="person selfie"
                   />
                 ) : (
