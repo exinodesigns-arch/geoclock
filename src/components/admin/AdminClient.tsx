@@ -233,186 +233,185 @@ export function AdminClient() {
 
   return (
     <>
-    <Card>
-      <CardHeader>
-        <CardTitle>Site Reports & Management</CardTitle>
-        <CardDescription>
-          View all labor attendance, manage wages, and administer users for this site location.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <Tabs defaultValue="summary">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="summary">Reports Summary</TabsTrigger>
-            <TabsTrigger value="details">Detailed Logs</TabsTrigger>
-            <TabsTrigger value="users">User Management</TabsTrigger>
-          </TabsList>
-          <TabsContent value="summary" className="mt-4">
-            <div className="rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Labor</TableHead>
-                    <TableHead>Daily Wage</TableHead>
-                    <TableHead>Weekly Days</TableHead>
-                    <TableHead>Weekly Pay</TableHead>
-                    <TableHead>Monthly Days</TableHead>
-                    <TableHead>Monthly Pay</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {reportData.length > 0 ? reportData.map(({ user, weeklyDays, weeklyPay, monthlyDays, monthlyPay }) => (
-                    <TableRow key={user.id}>
-                      <TableCell>
-                          <div className="font-medium">{user.name}</div>
-                          <div className="text-sm text-muted-foreground">{user.laborId}</div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                           <Input 
-                             type="number"
-                             value={wages[user.id] || ''}
-                             onChange={(e) => handleWageChange(user.id, e.target.value)}
-                             className="w-24 h-8"
-                             placeholder="e.g. 150"
-                            />
-                            <Button size="sm" onClick={() => handleUpdateWage(user.id)}>Update</Button>
-                        </div>
-                      </TableCell>
-                      <TableCell>{weeklyDays}</TableCell>
-                      <TableCell>${weeklyPay.toFixed(2)}</TableCell>
-                      <TableCell>{monthlyDays}</TableCell>
-                      <TableCell>${monthlyPay.toFixed(2)}</TableCell>
-                    </TableRow>
-                  )) : (
+      <Card>
+        <CardHeader>
+          <CardTitle>Site Reports & Management</CardTitle>
+          <CardDescription>
+            View all labor attendance, manage wages, and administer users for this site location.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Tabs defaultValue="summary">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="summary">Reports Summary</TabsTrigger>
+              <TabsTrigger value="details">Detailed Logs</TabsTrigger>
+              <TabsTrigger value="users">User Management</TabsTrigger>
+            </TabsList>
+            <TabsContent value="summary" className="mt-4">
+              <div className="rounded-md border">
+                <Table>
+                  <TableHeader>
                     <TableRow>
-                        <TableCell colSpan={6} className="h-24 text-center">
-                        No labor users found. Add them in the 'User Management' tab.
-                        </TableCell>
+                      <TableHead>Labor</TableHead>
+                      <TableHead>Daily Wage</TableHead>
+                      <TableHead>Weekly Days</TableHead>
+                      <TableHead>Weekly Pay</TableHead>
+                      <TableHead>Monthly Days</TableHead>
+                      <TableHead>Monthly Pay</TableHead>
                     </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </TabsContent>
-          <TabsContent value="details" className="mt-4">
-            {reportData.length > 0 ? reportData.map(({ user, detailedRecords }) => (
-                <Card key={user.id} className="mb-4">
-                    <CardHeader>
-                        <CardTitle>{user.name}'s Log</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {detailedRecords.length > 0 ? (
-                             <div className="rounded-md border">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Event</TableHead>
-                                            <TableHead>Date & Time</TableHead>
-                                            <TableHead>Selfie</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {detailedRecords.sort((a,b) => new Date(b.time).getTime() - new Date(a.time).getTime()).map((rec, idx) => (
-                                            <TableRow key={idx}>
-                                                <TableCell>
-                                                    <Badge variant={rec.status === 'Clocked In' ? 'default' : 'secondary'} className={rec.status === 'Clocked In' ? 'bg-green-600' : ''}>{rec.status}</Badge>
-                                                </TableCell>
-                                                <TableCell>{format(new Date(rec.time), "PPP p")}</TableCell>
-                                                <TableCell>
-                                                {rec.selfie ? (
-                                                    <Image
-                                                        src={rec.selfie}
-                                                        alt={`Selfie`}
-                                                        width={32}
-                                                        height={32}
-                                                        className="rounded-full"
-                                                        data-ai-hint="person selfie"
-                                                    />
-                                                    ) : (
-                                                    "-"
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                             </div>
-                        ) : <p className="text-muted-foreground text-sm">No records found for this user.</p>}
-                    </CardContent>
-                </Card>
-            )) : (
-                 <p className="text-muted-foreground text-center py-8 text-sm">No labor users to display logs for.</p>
-            )}
-          </TabsContent>
-          <TabsContent value="users" className="mt-4">
-             <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                <div>
-                    <CardTitle>System Users</CardTitle>
-                    <CardDescription>Add, edit, or remove users.</CardDescription>
-                </div>
-                <Button onClick={openAddDialog}>Add User</Button>
-                </CardHeader>
-                <CardContent>
-                <div className="rounded-md border">
-                    <Table>
-                    <TableHeader>
-                        <TableRow>
-                        <TableHead>User Details</TableHead>
-                        <TableHead>Role</TableHead>
-                        <TableHead>Daily Wage</TableHead>
-                        <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {users.length > 0 ? users.map((user) => (
-                        <TableRow key={user.id}>
-                            <TableCell>
+                  </TableHeader>
+                  <TableBody>
+                    {reportData.length > 0 ? reportData.map(({ user, weeklyDays, weeklyPay, monthlyDays, monthlyPay }) => (
+                      <TableRow key={user.id}>
+                        <TableCell>
                             <div className="font-medium">{user.name}</div>
-                            <div className="text-sm text-muted-foreground">ID: {user.laborId} | Mobile: {user.mobile}</div>
-                            </TableCell>
-                            <TableCell><Badge variant="outline">{user.role}</Badge></TableCell>
-                            <TableCell>{user.role === 'labor' && user.wage ? `$${user.wage.toFixed(2)}` : 'N/A'}</TableCell>
-                            <TableCell className="text-right">
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => openEditDialog(user)}
-                            >
-                                <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                                variant="ghost"
-                                size="icon"
-                                onClick={() => handleRemoveUser(user.id, user.name)}
-                            >
-                                <Trash2 className="h-4 w-4 text-destructive" />
-                            </Button>
-                            </TableCell>
-                        </TableRow>
-                        )) : (
-                        <TableRow>
-                            <TableCell colSpan={4} className="text-center h-24">No users found.</TableCell>
-                        </TableRow>
-                        )}
-                    </TableBody>
-                    </Table>
-                </div>
-                </CardContent>
-            </Card>
-          </TabsContent>
-        </Tabs>
-      </CardContent>
-    </Card>
-
-    <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
-        setIsFormOpen(isOpen);
-        if (!isOpen) {
-            setEditingUser(null);
-            form.reset();
-        }
-      }}>
+                            <div className="text-sm text-muted-foreground">{user.laborId}</div>
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                             <Input 
+                               type="number"
+                               value={wages[user.id] || ''}
+                               onChange={(e) => handleWageChange(user.id, e.target.value)}
+                               className="w-24 h-8"
+                               placeholder="e.g. 150"
+                              />
+                              <Button size="sm" onClick={() => handleUpdateWage(user.id)}>Update</Button>
+                          </div>
+                        </TableCell>
+                        <TableCell>{weeklyDays}</TableCell>
+                        <TableCell>${weeklyPay.toFixed(2)}</TableCell>
+                        <TableCell>{monthlyDays}</TableCell>
+                        <TableCell>${monthlyPay.toFixed(2)}</TableCell>
+                      </TableRow>
+                    )) : (
+                      <TableRow>
+                          <TableCell colSpan={6} className="h-24 text-center">
+                          No labor users found. Add them in the 'User Management' tab.
+                          </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </TabsContent>
+            <TabsContent value="details" className="mt-4">
+              {reportData.length > 0 ? reportData.map(({ user, detailedRecords }) => (
+                  <Card key={user.id} className="mb-4">
+                      <CardHeader>
+                          <CardTitle>{user.name}'s Log</CardTitle>
+                      </CardHeader>
+                      <CardContent>
+                          {detailedRecords.length > 0 ? (
+                               <div className="rounded-md border">
+                                  <Table>
+                                      <TableHeader>
+                                          <TableRow>
+                                              <TableHead>Event</TableHead>
+                                              <TableHead>Date & Time</TableHead>
+                                              <TableHead>Selfie</TableHead>
+                                          </TableRow>
+                                      </TableHeader>
+                                      <TableBody>
+                                          {detailedRecords.sort((a,b) => new Date(b.time).getTime() - new Date(a.time).getTime()).map((rec, idx) => (
+                                              <TableRow key={idx}>
+                                                  <TableCell>
+                                                      <Badge variant={rec.status === 'Clocked In' ? 'default' : 'secondary'} className={rec.status === 'Clocked In' ? 'bg-green-600' : ''}>{rec.status}</Badge>
+                                                  </TableCell>
+                                                  <TableCell>{format(new Date(rec.time), "PPP p")}</TableCell>
+                                                  <TableCell>
+                                                  {rec.selfie ? (
+                                                      <Image
+                                                          src={rec.selfie}
+                                                          alt={`Selfie`}
+                                                          width={32}
+                                                          height={32}
+                                                          className="rounded-full"
+                                                          data-ai-hint="person selfie"
+                                                      />
+                                                      ) : (
+                                                      "-"
+                                                      )}
+                                                  </TableCell>
+                                              </TableRow>
+                                          ))}
+                                      </TableBody>
+                                  </Table>
+                               </div>
+                          ) : <p className="text-muted-foreground text-sm">No records found for this user.</p>}
+                      </CardContent>
+                  </Card>
+              )) : (
+                   <p className="text-muted-foreground text-center py-8 text-sm">No labor users to display logs for.</p>
+              )}
+            </TabsContent>
+            <TabsContent value="users" className="mt-4">
+               <Card>
+                  <CardHeader className="flex flex-row items-center justify-between">
+                  <div>
+                      <CardTitle>System Users</CardTitle>
+                      <CardDescription>Add, edit, or remove users.</CardDescription>
+                  </div>
+                  <Button onClick={openAddDialog}>Add User</Button>
+                  </CardHeader>
+                  <CardContent>
+                  <div className="rounded-md border">
+                      <Table>
+                      <TableHeader>
+                          <TableRow>
+                          <TableHead>User Details</TableHead>
+                          <TableHead>Role</TableHead>
+                          <TableHead>Daily Wage</TableHead>
+                          <TableHead className="text-right">Actions</TableHead>
+                          </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                          {users.length > 0 ? users.map((user) => (
+                          <TableRow key={user.id}>
+                              <TableCell>
+                              <div className="font-medium">{user.name}</div>
+                              <div className="text-sm text-muted-foreground">ID: {user.laborId} | Mobile: {user.mobile}</div>
+                              </TableCell>
+                              <TableCell><Badge variant="outline">{user.role}</Badge></TableCell>
+                              <TableCell>{user.role === 'labor' && user.wage ? `$${user.wage.toFixed(2)}` : 'N/A'}</TableCell>
+                              <TableCell className="text-right">
+                              <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openEditDialog(user)}
+                              >
+                                  <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => handleRemoveUser(user.id, user.name)}
+                              >
+                                  <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                              </TableCell>
+                          </TableRow>
+                          )) : (
+                          <TableRow>
+                              <TableCell colSpan={4} className="text-center h-24">No users found.</TableCell>
+                          </TableRow>
+                          )}
+                      </TableBody>
+                      </Table>
+                  </div>
+                  </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
+      <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
+          setIsFormOpen(isOpen);
+          if (!isOpen) {
+              setEditingUser(null);
+              form.reset();
+          }
+        }}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>{editingUser ? 'Edit User' : 'Add New User'}</DialogTitle>
