@@ -70,14 +70,22 @@ export const getUserById = (userId: string): User | undefined => {
 
 export const addUser = (user: Omit<User, 'id'>): User => {
   const users = getStoredUsers();
+  // Check for duplicate laborId
+  if (users.some(u => u.laborId.toLowerCase() === user.laborId.toLowerCase())) {
+      throw new Error(`User with ID '${user.laborId}' already exists.`);
+  }
+
   const newUser: User = { 
     ...user, 
-    id: new Date().toISOString(),
-    password: user.role === 'labor' ? user.mobile : user.password
+    id: new Date().toISOString() + Math.random(), // Add randomness to avoid collision
   };
-  if (!newUser.password && user.role !== 'labor') {
+
+  if (newUser.role === 'labor') {
+    newUser.password = newUser.mobile;
+  } else if (!newUser.password) {
       throw new Error('Password is required for admins and site engineers.');
   }
+
   const updatedUsers = [...users, newUser];
   setStoredUsers(updatedUsers);
   return newUser;
@@ -90,13 +98,27 @@ export const updateUser = (userId: string, updates: Partial<Omit<User, 'id'>>): 
         return null;
     }
     
+    // Check for duplicate laborId if it's being changed
+    if (updates.laborId && users.some(u => u.id !== userId && u.laborId.toLowerCase() === updates.laborId?.toLowerCase())) {
+        throw new Error(`User with ID '${updates.laborId}' already exists.`);
+    }
+    
     const userToUpdate = { ...users[userIndex], ...updates };
 
-    if (userToUpdate.role === 'labor') {
+    // If role is changed to labor, set password to mobile
+    if (updates.role === 'labor') {
         userToUpdate.password = userToUpdate.mobile;
-    } else if (updates.password) {
+    } 
+    // If mobile is updated for a labor, update password too
+    else if (userToUpdate.role === 'labor' && updates.mobile) {
+        userToUpdate.password = updates.mobile;
+    }
+    // If password is provided for non-labor, update it
+    else if (updates.password && userToUpdate.role !== 'labor') {
         userToUpdate.password = updates.password;
-    } else {
+    } 
+    // Otherwise, keep the old password
+    else {
         userToUpdate.password = users[userIndex].password;
     }
     

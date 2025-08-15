@@ -48,6 +48,14 @@ export function AdminClient() {
 
   const form = useForm<UserFormData>({
     resolver: zodResolver(userFormSchema),
+    defaultValues: {
+      name: "",
+      laborId: "",
+      mobile: "",
+      password: "",
+      role: "labor",
+      wage: 0,
+    }
   });
   
   const roleValue = form.watch('role');
@@ -79,31 +87,28 @@ export function AdminClient() {
   };
 
   const handleFormSubmit = (values: UserFormData) => {
-    const userData = { ...values };
-    
-    if (userData.role === 'labor') {
-      userData.password = userData.mobile;
-    } else if (!editingUser && !userData.password) {
-      form.setError("password", { type: "manual", message: "Password is required for admins and engineers." });
-      return;
-    }
-
     try {
       if (editingUser) {
-        const updatePayload: Partial<User> = { ...userData };
-        if (!userData.password) {
+        const updatePayload: Partial<User> = { ...values };
+        if (!values.password) {
           // If password field is empty during edit, don't update it
           delete updatePayload.password;
         }
         updateUser(editingUser.id, updatePayload);
         toast({ title: "User Updated", description: `${values.name} has been updated.` });
       } else {
-        addUser(userData);
+        // Explicitly check for password for non-labor roles on creation
+        if (values.role !== 'labor' && !values.password) {
+            form.setError("password", { type: "manual", message: "Password is required for admins and engineers." });
+            return;
+        }
+        addUser(values);
         toast({ title: "User Added", description: `${values.name} has been added.` });
       }
       setUsers(getUsers());
       setIsFormOpen(false);
       setEditingUser(null);
+      form.reset();
     } catch (error: any) {
       toast({ variant: "destructive", title: "Error", description: error.message });
     }
@@ -182,7 +187,10 @@ export function AdminClient() {
 
       <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
         setIsFormOpen(isOpen);
-        if (!isOpen) setEditingUser(null);
+        if (!isOpen) {
+            setEditingUser(null);
+            form.reset();
+        }
       }}>
         <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
