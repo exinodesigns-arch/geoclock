@@ -76,12 +76,20 @@ export default function DashboardPage() {
               </Button>
             )}
             {(user.role === 'admin' || user.role === 'site-engineer') && (
+              <>
                 <Button asChild variant="outline" size="sm">
                     <Link href="/attendance-manager">
                         <Briefcase className="mr-2 h-4 w-4" />
                         Manager
                     </Link>
                 </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/admin">
+                    <FileText className="mr-2 h-4 w-4" />
+                    Reports
+                  </Link>
+                </Button>
+              </>
             )}
             {user.role === 'labor' && (
               <Button asChild variant="outline" size="sm">
