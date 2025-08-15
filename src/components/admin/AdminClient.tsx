@@ -97,7 +97,7 @@ export function AdminClient() {
   }, [router, toast]);
   
   useEffect(() => {
-    if (isLoading || !users.length) return;
+    if (isLoading) return;
 
     const laborUsers = users.filter((u) => u.role === "labor");
     const now = new Date();
@@ -482,5 +482,3 @@ export function AdminClient() {
     </>
   );
 }
-
-    
