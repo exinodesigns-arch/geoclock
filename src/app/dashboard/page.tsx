@@ -10,6 +10,7 @@ import DashboardClient from "@/components/dashboard/DashboardClient";
 import { getAuthenticatedUser } from "@/lib/users";
 import { useEffect, useState } from "react";
 import type { User } from "@/lib/users";
+import { Skeleton } from "@/components/ui/skeleton";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -27,6 +28,7 @@ export default function DashboardPage() {
   }, [router]);
 
   const handleLogout = () => {
+    // Clear all app-specific local storage
     Object.keys(localStorage).forEach(key => {
         if (key.startsWith('geoclock_')) {
             localStorage.removeItem(key);
@@ -37,8 +39,11 @@ export default function DashboardPage() {
   
   if (isLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center">
-        <p>Loading...</p>
+      <div className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
+         <div className="w-full max-w-2xl space-y-8">
+            <Skeleton className="h-16 w-full" />
+            <Skeleton className="h-64 w-full" />
+         </div>
       </div>
     );
   }
@@ -58,7 +63,7 @@ export default function DashboardPage() {
                 GeoClock Dashboard
               </h1>
               <p className="text-muted-foreground">
-                Your personal attendance tracker.
+                Welcome back, {user.name}.
               </p>
             </div>
           </div>

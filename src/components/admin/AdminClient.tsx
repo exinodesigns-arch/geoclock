@@ -89,15 +89,18 @@ export function AdminClient() {
   const handleFormSubmit = (values: UserFormData) => {
     try {
       if (editingUser) {
-        const updatePayload: Partial<User> = { ...values };
+        // We are editing an existing user
+        const updatePayload: Partial<User> & { id: string } = { ...values, id: editingUser.id };
+        
         if (!values.password) {
           // If password field is empty during edit, don't update it
           delete updatePayload.password;
         }
+
         updateUser(editingUser.id, updatePayload);
         toast({ title: "User Updated", description: `${values.name} has been updated.` });
       } else {
-        // Explicitly check for password for non-labor roles on creation
+        // We are adding a new user
         if (values.role !== 'labor' && !values.password) {
             form.setError("password", { type: "manual", message: "Password is required for admins and engineers." });
             return;
@@ -105,10 +108,10 @@ export function AdminClient() {
         addUser(values);
         toast({ title: "User Added", description: `${values.name} has been added.` });
       }
+
       setUsers(getUsers());
       setIsFormOpen(false);
       setEditingUser(null);
-      form.reset();
     } catch (error: any) {
       toast({ variant: "destructive", title: "Error", description: error.message });
     }
