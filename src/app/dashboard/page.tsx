@@ -1,10 +1,26 @@
-import DashboardClient from "@/components/dashboard/DashboardClient";
+
+"use client";
+
 import { Logo } from "@/components/icons/Logo";
 import { Button } from "@/components/ui/button";
-import { FileText } from "lucide-react";
+import { FileText, LogOut } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import DashboardClient from "@/components/dashboard/DashboardClient";
 
 export default function DashboardPage() {
+  const router = useRouter();
+
+  const handleLogout = () => {
+    // In a real app, you'd also clear server-side session
+    Object.keys(localStorage).forEach(key => {
+        if (key.startsWith('geoclock_')) {
+            localStorage.removeItem(key);
+        }
+    });
+    router.push("/");
+  };
+
   return (
     <main className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
       <div className="w-full max-w-2xl space-y-8">
@@ -20,12 +36,18 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          <Button asChild variant="outline">
-            <Link href="/reports">
-              <FileText className="mr-2 h-4 w-4" />
-              View Reports
-            </Link>
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href="/reports">
+                <FileText className="mr-2 h-4 w-4" />
+                Reports
+              </Link>
+            </Button>
+            <Button variant="outline" size="sm" onClick={handleLogout}>
+              <LogOut className="mr-2 h-4 w-4" />
+              Logout
+            </Button>
+          </div>
         </header>
         <DashboardClient />
       </div>
