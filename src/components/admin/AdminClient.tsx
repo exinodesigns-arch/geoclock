@@ -7,7 +7,7 @@ import { getUsers, addUser, removeUser, updateUser, getAuthenticatedUser, type U
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -64,7 +64,7 @@ export function AdminClient() {
         name: editingUser.name,
         laborId: editingUser.laborId,
         mobile: editingUser.mobile,
-        password: editingUser.password || '',
+        password: "", // Always clear password for security
         role: editingUser.role,
         wage: editingUser.wage || 0,
       });
@@ -83,18 +83,23 @@ export function AdminClient() {
 
   const handleFormSubmit = (values: UserFormData) => {
     const userData = { ...values };
-    if (!userData.password) {
-      delete userData.password;
-    }
     
+    // For labors, the mobile number is the password. For others, it's explicitly set.
+    if (userData.role === 'labor') {
+        userData.password = userData.mobile;
+    } else if (!editingUser && !userData.password) {
+        form.setError("password", { type: "manual", message: "Password is required for admins and engineers." });
+        return;
+    }
+
     if (editingUser) {
-      updateUser(editingUser.id, userData);
-      toast({ title: "User Updated", description: `${values.name} has been updated.` });
+        // If password field is empty during edit, don't update it
+        if (!userData.password) {
+          delete userData.password;
+        }
+        updateUser(editingUser.id, userData);
+        toast({ title: "User Updated", description: `${values.name} has been updated.` });
     } else {
-      if (values.role !== 'labor' && !values.password) {
-          form.setError("password", { type: "manual", message: "Password is required for admins and engineers." });
-          return;
-      }
       addUser(userData);
       toast({ title: "User Added", description: `${values.name} has been added.` });
     }
@@ -121,6 +126,7 @@ export function AdminClient() {
   
   const openAddDialog = () => {
     setEditingUser(null);
+    form.reset();
     setIsFormOpen(true);
   };
 
@@ -129,8 +135,8 @@ export function AdminClient() {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
             <div>
-              <CardTitle>User List</CardTitle>
-              <CardDescription>View and manage existing users.</CardDescription>
+              <CardTitle>User Management</CardTitle>
+              <CardDescription>Add, edit, or remove users from the system.</CardDescription>
             </div>
              <Button onClick={openAddDialog}>Add User</Button>
         </CardHeader>
@@ -139,18 +145,18 @@ export function AdminClient() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>User Details</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Daily Wage</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {users.map((user) => (
+                {users.length > 0 ? users.map((user) => (
                   <TableRow key={user.id}>
                     <TableCell>
                       <div className="font-medium">{user.name}</div>
-                      <div className="text-sm text-muted-foreground">{user.laborId} | {user.mobile}</div>
+                      <div className="text-sm text-muted-foreground">ID: {user.laborId} | Mobile: {user.mobile}</div>
                     </TableCell>
                     <TableCell><Badge variant="outline">{user.role}</Badge></TableCell>
                     <TableCell>{user.role === 'labor' ? `$${user.wage || 0}` : 'N/A'}</TableCell>
@@ -171,7 +177,11 @@ export function AdminClient() {
                       </Button>
                     </TableCell>
                   </TableRow>
-                ))}
+                )) : (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center h-24">No users found.</TableCell>
+                  </TableRow>
+                )}
               </TableBody>
             </Table>
           </div>
@@ -182,7 +192,7 @@ export function AdminClient() {
           setIsFormOpen(isOpen);
           if (!isOpen) setEditingUser(null);
       }}>
-        <DialogContent>
+        <DialogContent className="sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle>{editingUser ? 'Edit User' : 'Add New User'}</DialogTitle>
           </DialogHeader>
@@ -191,28 +201,28 @@ export function AdminClient() {
                <FormField control={form.control} name="name" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Full Name</FormLabel>
-                    <FormControl><Input placeholder="John Doe" {...field} /></FormControl>
+                    <FormControl><Input placeholder="e.g. John Doe" {...field} /></FormControl>
                     <FormMessage />
                   </FormItem>
                 )} />
                 <FormField control={form.control} name="laborId" render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Labor ID</FormLabel>
-                        <FormControl><Input placeholder="L54321" {...field} /></FormControl>
+                        <FormLabel>Labor ID / Username</FormLabel>
+                        <FormControl><Input placeholder="e.g. L54321" {...field} /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )} />
                 <FormField control={form.control} name="mobile" render={({ field }) => (
                     <FormItem>
-                        <FormLabel>Mobile Number (used as password for labor)</FormLabel>
-                        <FormControl><Input placeholder="9876543210" {...field} /></FormControl>
+                        <FormLabel>Mobile Number</FormLabel>
+                        <FormControl><Input placeholder="e.g. 9876543210" {...field} /></FormControl>
                         <FormMessage />
                     </FormItem>
                 )} />
                  <FormField control={form.control} name="role" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Role</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
                       <FormControl><SelectTrigger><SelectValue placeholder="Select a role" /></SelectTrigger></FormControl>
                       <SelectContent>
                         <SelectItem value="labor">Labor</SelectItem>
@@ -227,7 +237,7 @@ export function AdminClient() {
                      <FormField control={form.control} name="password" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Password</FormLabel>
-                            <FormControl><Input type="password" {...field} placeholder={editingUser ? "Leave blank to keep unchanged" : ""} /></FormControl>
+                            <FormControl><Input type="password" {...field} placeholder={editingUser ? "Leave blank to keep unchanged" : "Set password"} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
@@ -236,7 +246,7 @@ export function AdminClient() {
                      <FormField control={form.control} name="wage" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Daily Wage</FormLabel>
-                            <FormControl><Input type="number" placeholder="e.g. 700" {...field} /></FormControl>
+                            <FormControl><Input type="number" placeholder="e.g. 700" {...field} onChange={e => field.onChange(e.target.valueAsNumber)} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />

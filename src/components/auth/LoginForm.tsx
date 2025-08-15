@@ -28,7 +28,7 @@ import { authenticateUser } from "@/lib/users";
 
 const formSchema = z.object({
   laborId: z.string().min(1, {
-    message: "Labor ID is required.",
+    message: "This field is required.",
   }),
   password: z.string().min(1, {
     message: "Password is required.",
@@ -59,7 +59,7 @@ export function LoginForm() {
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: "Invalid Labor ID or password/mobile number.",
+        description: "Invalid credentials. Please try again.",
       });
     }
   }
@@ -69,7 +69,7 @@ export function LoginForm() {
       <CardHeader>
         <CardTitle className="text-2xl">Welcome to GeoClock</CardTitle>
         <CardDescription>
-          Enter your credentials to access your dashboard. Labors can use their mobile number as the password.
+          Enter your credentials to access your dashboard. Labors should use their assigned ID and mobile number as the password.
         </CardDescription>
       </CardHeader>
       <Form {...form}>
@@ -80,9 +80,9 @@ export function LoginForm() {
               name="laborId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Labor ID</FormLabel>
+                  <FormLabel>Labor ID / Username</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., L12345 or your name" {...field} />
+                    <Input placeholder="e.g., L12345 or admin" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -93,7 +93,7 @@ export function LoginForm() {
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Password or Mobile Number</FormLabel>
+                  <FormLabel>Password / Mobile Number</FormLabel>
                   <FormControl>
                     <Input type="password" placeholder="••••••••" {...field} />
                   </FormControl>
