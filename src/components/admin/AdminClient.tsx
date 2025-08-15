@@ -41,7 +41,7 @@ type LaborReport = {
 
 const userFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
-  laborId: z.string().min(1, "Labor ID is required"),
+  laborId: z.string().optional(),
   mobile: z.string().min(10, "Mobile number must be at least 10 digits"),
   password: z.string().optional(),
   role: z.enum(["admin", "site-engineer", "labor"]),
@@ -425,13 +425,15 @@ export function AdminClient() {
                   <FormMessage />
                 </FormItem>
               )} />
-              <FormField control={form.control} name="laborId" render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Labor ID / Username</FormLabel>
-                  <FormControl><Input placeholder="e.g. L54321 or engineer1" {...field} /></FormControl>
-                  <FormMessage />
-                </FormItem>
-              )} />
+              {roleValue !== 'labor' && (
+                <FormField control={form.control} name="laborId" render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Username</FormLabel>
+                    <FormControl><Input placeholder="e.g. engineer1" {...field} /></FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )} />
+              )}
               <FormField control={form.control} name="mobile" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Mobile Number</FormLabel>
