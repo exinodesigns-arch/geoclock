@@ -69,7 +69,7 @@ export function LoginForm() {
       <CardHeader>
         <CardTitle className="text-2xl">Welcome to GeoClock</CardTitle>
         <CardDescription>
-          Enter your credentials to access your dashboard. Labors should use their assigned ID and mobile number as the password.
+          Enter your credentials to access your dashboard. Labors should use their full name as the User ID and their mobile number as the password.
         </CardDescription>
       </CardHeader>
       <Form {...form}>
@@ -80,9 +80,9 @@ export function LoginForm() {
               name="laborId"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Labor ID / Username</FormLabel>
+                  <FormLabel>Full Name / Username</FormLabel>
                   <FormControl>
-                    <Input placeholder="e.g., L12345 or admin" {...field} />
+                    <Input placeholder="e.g., Mussed (Mason) or admin" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -95,7 +95,7 @@ export function LoginForm() {
                 <FormItem>
                   <FormLabel>Password / Mobile Number</FormLabel>
                   <FormControl>
-                    <Input type="password" placeholder="e.g., 55555-55555" {...field} />
+                    <Input type="password" placeholder="e.g., 9876543210" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
