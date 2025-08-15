@@ -22,7 +22,7 @@ export function ReportsClient() {
     if (historyString) {
       const allHistory: AttendanceRecord[] = JSON.parse(historyString);
       const userHistory = allHistory.filter(record => record.userId === user.id);
-      setAttendanceHistory(userHistory);
+      setAttendanceHistory(userHistory.sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime()));
     }
     setIsLoading(false);
   }, []);
