@@ -3,7 +3,7 @@
 
 import { Logo } from "@/components/icons/Logo";
 import { Button } from "@/components/ui/button";
-import { FileText, LogOut, UserCog } from "lucide-react";
+import { FileText, LogOut, UserCog, Briefcase } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DashboardClient from "@/components/dashboard/DashboardClient";
@@ -60,6 +60,14 @@ export default function DashboardPage() {
                   Admin
                 </Link>
               </Button>
+            )}
+            {(user.role === 'admin' || user.role === 'site-engineer') && (
+                <Button asChild variant="outline" size="sm">
+                    <Link href="/attendance-manager">
+                        <Briefcase className="mr-2 h-4 w-4" />
+                        Manager
+                    </Link>
+                </Button>
             )}
             <Button asChild variant="outline" size="sm">
               <Link href="/reports">

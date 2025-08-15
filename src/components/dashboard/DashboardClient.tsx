@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { getDistance } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { suggestLocations, type SuggestLocationsOutput } from "@/ai/flows/suggest-locations";
-
+import { getAuthenticatedUser } from "@/lib/users";
 import { LocationSelector } from "./LocationSelector";
 import { AttendanceCard } from "./AttendanceCard";
 import { LocationCard } from "./LocationCard";
@@ -26,8 +26,9 @@ type Position = {
 type AttendanceStatus = "Clocked Out" | "Clocked In";
 
 export type AttendanceRecord = {
+    userId: string;
     status: AttendanceStatus;
-    time: number | null;
+    time: number;
     selfie: string | null;
 };
 
@@ -42,24 +43,11 @@ export default function DashboardClient() {
   const [selfie, setSelfie] = useState<string | null>(null);
   const { toast } = useToast();
 
-  const updateAttendanceHistory = (newRecord: Omit<AttendanceRecord, 'status'> & { status: 'Clocked In' | 'Clocked Out' }) => {
-    const historyString = localStorage.getItem("geoclock_attendance_history");
+  const updateAttendanceHistory = (newRecord: AttendanceRecord) => {
+    const historyString = localStorage.getItem("geoclock_attendance_history_all");
     const history: AttendanceRecord[] = historyString ? JSON.parse(historyString) : [];
-    
-    if (newRecord.status === "Clocked In") {
-      history.push(newRecord);
-    } else {
-      const lastClockInIndex = history.findLastIndex(item => item.status === 'Clocked In' && !history.find(co => co.status === 'Clocked Out' && co.time! > item.time!));
-      if(lastClockInIndex !== -1) {
-         history.push({
-            status: 'Clocked Out',
-            time: newRecord.time,
-            selfie: null
-         });
-      }
-    }
-    
-    localStorage.setItem("geoclock_attendance_history", JSON.stringify(history));
+    history.push(newRecord);
+    localStorage.setItem("geoclock_attendance_history_all", JSON.stringify(history));
   };
 
   const handleSetWorksite = useCallback((location: { latitude: number; longitude: number }) => {
@@ -73,6 +61,8 @@ export default function DashboardClient() {
   }, [toast]);
 
   const handleClockIn = useCallback(() => {
+    const user = getAuthenticatedUser();
+    if (!user) return;
     if (!selfie) {
         toast({
             variant: "destructive",
@@ -86,20 +76,22 @@ export default function DashboardClient() {
     setAttendanceStatus(newStatus);
     setClockInTime(now);
     const record = { status: newStatus, time: now, selfie };
-    localStorage.setItem("geoclock_attendance", JSON.stringify(record));
-    updateAttendanceHistory(record);
+    localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
+    updateAttendanceHistory({ ...record, userId: user.id });
     toast({ title: "Clocked In", description: `You've successfully clocked in.` });
   }, [toast, selfie]);
   
   const handleClockOut = useCallback(() => {
+    const user = getAuthenticatedUser();
+    if (!user) return;
     const now = Date.now();
     const newStatus: AttendanceStatus = "Clocked Out";
     setAttendanceStatus(newStatus);
     setClockInTime(null);
     setSelfie(null); // Clear selfie on clock out
     const record = { status: newStatus, time: now, selfie: null };
-    localStorage.setItem("geoclock_attendance", JSON.stringify(record));
-    updateAttendanceHistory(record);
+    localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
+    updateAttendanceHistory({ ...record, userId: user.id });
     toast({ title: "Clocked Out", description: "You've successfully clocked out." });
   }, [toast]);
 
@@ -108,13 +100,18 @@ export default function DashboardClient() {
   }, []);
 
   useEffect(() => {
+    const user = getAuthenticatedUser();
+    if (!user) {
+        setIsLoading(false);
+        return;
+    }
     // Load persisted data
     const savedWorksite = localStorage.getItem("geoclock_worksite");
     if (savedWorksite) {
       setWorksite(JSON.parse(savedWorksite));
     }
     
-    const savedAttendance = localStorage.getItem("geoclock_attendance");
+    const savedAttendance = localStorage.getItem(`geoclock_attendance_${user.id}`);
     if (savedAttendance) {
         const {status, time, selfie: savedSelfie} = JSON.parse(savedAttendance);
         setAttendanceStatus(status);
@@ -183,14 +180,9 @@ export default function DashboardClient() {
       
       if (isCurrentlyInside !== isInsideGeofence) {
         setIsInsideGeofence(isCurrentlyInside);
-        if (isCurrentlyInside && attendanceStatus === "Clocked Out" && selfie) {
-          handleClockIn();
-        } else if (!isInsideGeofence && attendanceStatus === "Clocked In") {
-          handleClockOut();
-        }
       }
     }
-  }, [currentPosition, worksite, attendanceStatus, isInsideGeofence, handleClockIn, handleClockOut, selfie]);
+  }, [currentPosition, worksite, isInsideGeofence]);
 
   if (isLoading) {
     return (
@@ -202,7 +194,8 @@ export default function DashboardClient() {
     );
   }
 
-  if (!worksite) {
+  const user = getAuthenticatedUser();
+  if (user?.role === "labor" && !worksite) {
     return (
       <LocationSelector
         suggestions={suggestedLocations}
@@ -214,19 +207,32 @@ export default function DashboardClient() {
 
   return (
     <div className="space-y-6">
-      <AttendanceCard
-        status={attendanceStatus}
-        clockInTime={clockInTime}
-        onClockIn={handleClockIn}
-        onClockOut={handleClockOut}
-        isClockInDisabled={!selfie}
-      />
-      <SelfieCard onSelfieTaken={handleSelfieTaken} selfie={selfie} />
-      <LocationCard
-        currentPosition={currentPosition}
-        worksite={worksite}
-        isInside={isInsideGeofence}
-      />
+       {user?.role === "labor" ? (
+        <>
+            <AttendanceCard
+                status={attendanceStatus}
+                clockInTime={clockInTime}
+                onClockIn={handleClockIn}
+                onClockOut={handleClockOut}
+                isClockInDisabled={!selfie || !isInsideGeofence}
+            />
+            <SelfieCard onSelfieTaken={handleSelfieTaken} selfie={selfie} />
+            {worksite && <LocationCard
+                currentPosition={currentPosition}
+                worksite={worksite}
+                isInside={isInsideGeofence}
+            />}
+        </>
+       ) : (
+        <Card>
+            <CardHeader>
+                <CardTitle>Welcome, {user?.name}</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <p>Use the navigation above to manage the application.</p>
+            </CardContent>
+        </Card>
+       )}
     </div>
   );
 }

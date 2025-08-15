@@ -9,6 +9,7 @@ export type User = {
   password: string; 
   role: UserRole;
   name: string;
+  wage?: number; // Hourly wage
 };
 
 // NOTE: In a real application, passwords should be securely hashed and not stored in plain text.
@@ -16,8 +17,8 @@ export type User = {
 const initialUsers: User[] = [
   { id: '1', laborId: 'admin', password: 'password', role: 'admin', name: 'Admin User' },
   { id: '2', laborId: 'engineer1', password: 'password', role: 'site-engineer', name: 'Site Engineer One'},
-  { id: '3', laborId: 'labor1', password: 'password', role: 'labor', name: 'Labor One'},
-  { id: '4', laborId: 'L12345', password: 'password', role: 'labor', name: 'Labor Two'},
+  { id: '3', laborId: 'labor1', password: 'password', role: 'labor', name: 'Labor One', wage: 15 },
+  { id: '4', laborId: 'L12345', password: 'password', role: 'labor', name: 'Labor Two', wage: 18 },
 ];
 
 const USERS_STORAGE_KEY = 'geoclock_users';
@@ -44,6 +45,11 @@ export const getUsers = (): User[] => {
   return getStoredUsers();
 };
 
+export const getUserById = (userId: string): User | undefined => {
+    const users = getStoredUsers();
+    return users.find(user => user.id === userId);
+};
+
 export const addUser = (user: Omit<User, 'id'>): User => {
   const users = getStoredUsers();
   const newUser: User = { ...user, id: new Date().toISOString() };
@@ -51,6 +57,18 @@ export const addUser = (user: Omit<User, 'id'>): User => {
   setStoredUsers(updatedUsers);
   return newUser;
 };
+
+export const updateUser = (userId: string, updates: Partial<User>): User | null => {
+    const users = getStoredUsers();
+    const userIndex = users.findIndex(user => user.id === userId);
+    if (userIndex === -1) {
+        return null;
+    }
+    const updatedUser = { ...users[userIndex], ...updates };
+    users[userIndex] = updatedUser;
+    setStoredUsers(users);
+    return updatedUser;
+}
 
 export const removeUser = (userId: string): void => {
   const users = getStoredUsers();

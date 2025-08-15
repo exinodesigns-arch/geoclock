@@ -1,3 +1,4 @@
+
 "use client";
 
 import Image from "next/image";
@@ -16,7 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { LogIn, LogOut } from "lucide-react";
 
 type AttendanceHistoryTableProps = {
-  records: AttendanceRecord[];
+  records: Omit<AttendanceRecord, 'userId'>[];
   isLoading: boolean;
 };
 
