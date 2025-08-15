@@ -1,0 +1,94 @@
+"use client";
+
+import Image from "next/image";
+import { format } from "date-fns";
+import type { AttendanceRecord } from "@/components/dashboard/DashboardClient";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { LogIn, LogOut } from "lucide-react";
+
+type AttendanceHistoryTableProps = {
+  records: AttendanceRecord[];
+  isLoading: boolean;
+};
+
+export function AttendanceHistoryTable({
+  records,
+  isLoading,
+}: AttendanceHistoryTableProps) {
+  if (isLoading) {
+    return (
+      <div className="space-y-2">
+        {[...Array(5)].map((_, i) => (
+          <Skeleton key={i} className="h-12 w-full" />
+        ))}
+      </div>
+    );
+  }
+
+  if (records.length === 0) {
+    return (
+      <div className="text-center text-muted-foreground py-8">
+        No attendance records found.
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[100px]">Event</TableHead>
+            <TableHead>Date & Time</TableHead>
+            <TableHead className="text-center">Selfie</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {records.map((record, index) => (
+            <TableRow key={index}>
+              <TableCell>
+                <Badge
+                  variant={
+                    record.status === "Clocked In" ? "default" : "secondary"
+                  }
+                  className={record.status === "Clocked In" ? "bg-green-600" : ""}
+                >
+                  {record.status === "Clocked In" ? <LogIn className="mr-2 h-4 w-4"/> : <LogOut className="mr-2 h-4 w-4"/>}
+                  {record.status}
+                </Badge>
+              </TableCell>
+              <TableCell>
+                {record.time
+                  ? format(new Date(record.time), "PPP p")
+                  : "N/A"}
+              </TableCell>
+              <TableCell className="text-center">
+                {record.selfie ? (
+                  <Image
+                    src={record.selfie}
+                    alt={`Selfie for clock-in at ${record.time}`}
+                    width={40}
+                    height={40}
+                    className="rounded-full mx-auto"
+                    data-ai-hint="person selfie"
+                  />
+                ) : (
+                  "-"
+                )}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

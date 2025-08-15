@@ -25,6 +25,12 @@ type Position = {
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
 
+export type AttendanceRecord = {
+    status: AttendanceStatus;
+    time: number | null;
+    selfie: string | null;
+};
+
 export default function DashboardClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [worksite, setWorksite] = useState<Worksite | null>(null);
@@ -35,6 +41,26 @@ export default function DashboardClient() {
   const [isInsideGeofence, setIsInsideGeofence] = useState(false);
   const [selfie, setSelfie] = useState<string | null>(null);
   const { toast } = useToast();
+
+  const updateAttendanceHistory = (newRecord: Omit<AttendanceRecord, 'status'> & { status: 'Clocked In' | 'Clocked Out' }) => {
+    const historyString = localStorage.getItem("geoclock_attendance_history");
+    const history: AttendanceRecord[] = historyString ? JSON.parse(historyString) : [];
+    
+    if (newRecord.status === "Clocked In") {
+      history.push(newRecord);
+    } else {
+      const lastClockInIndex = history.findLastIndex(item => item.status === 'Clocked In' && !history.find(co => co.status === 'Clocked Out' && co.time! > item.time!));
+      if(lastClockInIndex !== -1) {
+         history.push({
+            status: 'Clocked Out',
+            time: newRecord.time,
+            selfie: null
+         });
+      }
+    }
+    
+    localStorage.setItem("geoclock_attendance_history", JSON.stringify(history));
+  };
 
   const handleSetWorksite = useCallback((location: { latitude: number; longitude: number }) => {
     const newWorksite = { ...location, radius: 100 }; // Default 100m radius
@@ -56,17 +82,24 @@ export default function DashboardClient() {
         return;
     }
     const now = Date.now();
-    setAttendanceStatus("Clocked In");
+    const newStatus: AttendanceStatus = "Clocked In";
+    setAttendanceStatus(newStatus);
     setClockInTime(now);
-    localStorage.setItem("geoclock_attendance", JSON.stringify({ status: "Clocked In", time: now, selfie }));
+    const record = { status: newStatus, time: now, selfie };
+    localStorage.setItem("geoclock_attendance", JSON.stringify(record));
+    updateAttendanceHistory(record);
     toast({ title: "Clocked In", description: `You've successfully clocked in.` });
   }, [toast, selfie]);
   
   const handleClockOut = useCallback(() => {
-    setAttendanceStatus("Clocked Out");
+    const now = Date.now();
+    const newStatus: AttendanceStatus = "Clocked Out";
+    setAttendanceStatus(newStatus);
     setClockInTime(null);
     setSelfie(null); // Clear selfie on clock out
-    localStorage.setItem("geoclock_attendance", JSON.stringify({ status: "Clocked Out", time: null, selfie: null }));
+    const record = { status: newStatus, time: now, selfie: null };
+    localStorage.setItem("geoclock_attendance", JSON.stringify(record));
+    updateAttendanceHistory(record);
     toast({ title: "Clocked Out", description: "You've successfully clocked out." });
   }, [toast]);
 
@@ -103,7 +136,7 @@ export default function DashboardClient() {
             
             const result = await suggestLocations({ locationHistory });
             setSuggestedLocations(result.suggestedLocations);
-        } catch (error) {
+        } catch (error) => {
             console.error("AI suggestion error:", error);
             toast({ variant: "destructive", title: "AI Error", description: "Could not fetch location suggestions." });
         } finally {
