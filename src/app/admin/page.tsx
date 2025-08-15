@@ -1,5 +1,4 @@
-
-import { AttendanceManagerClient } from "@/components/attendance-manager/AttendanceManagerClient";
+import { AdminClient } from "@/components/admin/AdminClient";
 import { Logo } from "@/components/icons/Logo";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -28,7 +27,7 @@ export default function AdminPage() {
             </Link>
           </Button>
         </header>
-        <AttendanceManagerClient />
+        <AdminClient />
       </div>
     </main>
   );

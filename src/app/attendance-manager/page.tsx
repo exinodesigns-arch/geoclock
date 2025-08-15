@@ -1,4 +1,3 @@
-
 import { AttendanceManagerClient } from "@/components/attendance-manager/AttendanceManagerClient";
 import { Logo } from "@/components/icons/Logo";
 import Link from "next/link";

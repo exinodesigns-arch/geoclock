@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getAuthenticatedUser, getUsers, updateUser, addUser, removeUser, type User } from "@/lib/users";
 import { useToast } from "@/hooks/use-toast";
@@ -483,5 +482,3 @@ export function AttendanceManagerClient() {
     </>
   );
 }
-
-    
