@@ -79,12 +79,14 @@ export default function DashboardPage() {
                     </Link>
                 </Button>
             )}
-            <Button asChild variant="outline" size="sm">
-              <Link href="/reports">
-                <FileText className="mr-2 h-4 w-4" />
-                Reports
-              </Link>
-            </Button>
+            {user.role === 'labor' && (
+              <Button asChild variant="outline" size="sm">
+                <Link href="/reports">
+                  <FileText className="mr-2 h-4 w-4" />
+                  Reports
+                </Link>
+              </Button>
+            )}
             <Button variant="outline" size="sm" onClick={handleLogout}>
               <LogOut className="mr-2 h-4 w-4" />
               Logout

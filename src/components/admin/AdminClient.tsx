@@ -200,7 +200,7 @@ export function AdminClient() {
               <FormField control={form.control} name="laborId" render={({ field }) => (
                 <FormItem>
                   <FormLabel>Labor ID / Username</FormLabel>
-                  <FormControl><Input placeholder="e.g. L54321" {...field} /></FormControl>
+                  <FormControl><Input placeholder="e.g. L54321 or engineer1" {...field} /></FormControl>
                   <FormMessage />
                 </FormItem>
               )} />

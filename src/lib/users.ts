@@ -48,7 +48,7 @@ const getStoredUsers = (): User[] => {
     console.error("Failed to parse users from localStorage", error);
   }
   
-  const usersWithPasswords = initialUsers.map(u => ({...u, password: u.password || u.mobile}));
+  const usersWithPasswords = initialUsers.map(u => ({...u, password: u.role === 'labor' ? u.mobile : u.password}));
   localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersWithPasswords));
   return usersWithPasswords;
 };
@@ -90,20 +90,17 @@ export const updateUser = (userId: string, updates: Partial<Omit<User, 'id'>>): 
         return null;
     }
     
-    // Create a copy of the user to update
-    const updatedUser = { ...users[userIndex], ...updates };
+    const userToUpdate = { ...users[userIndex], ...updates };
 
-    // If role is labor, ensure password is the mobile number
-    if (updatedUser.role === 'labor') {
-        updatedUser.password = updatedUser.mobile;
-    } else if (!updates.password) {
-        // For admin/engineer, if password is not being updated, keep the old one.
-        delete updatedUser.password; // removes password from updates if it was empty string
-        updatedUser.password = users[userIndex].password;
+    if (userToUpdate.role === 'labor') {
+        userToUpdate.password = userToUpdate.mobile;
+    } else if (updates.password) {
+        userToUpdate.password = updates.password;
+    } else {
+        userToUpdate.password = users[userIndex].password;
     }
-
-    // Now merge the updates back into the original user object in the array
-    users[userIndex] = { ...users[userIndex], ...updatedUser };
+    
+    users[userIndex] = userToUpdate;
 
     setStoredUsers(users);
     return users[userIndex];
@@ -120,11 +117,10 @@ export const authenticateUser = (laborId: string, password: string): User | null
     const user = users.find(u => {
         if (u.laborId.toLowerCase() !== laborId.toLowerCase()) return false;
         
-        // Admins/Engineers use their main password, labors use their mobile number.
-        if (u.role === 'admin' || u.role === 'site-engineer') {
-            return u.password === password;
+        if (u.role === 'labor') {
+            return u.mobile === password;
         }
-        return u.mobile === password;
+        return u.password === password;
     });
 
     if(user) {
