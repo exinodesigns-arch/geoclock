@@ -11,6 +11,7 @@ import { AttendanceCard } from "./AttendanceCard";
 import { LocationCard } from "./LocationCard";
 import { SelfieCard } from "./SelfieCard";
 import { Skeleton } from "../ui/skeleton";
+import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
 
 type Worksite = {
   latitude: number;
