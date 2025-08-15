@@ -5,7 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { getDistance } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { suggestLocations, type SuggestLocationsOutput } from "@/ai/flows/suggest-locations";
-import { getAuthenticatedUser } from "@/lib/users";
+import { getAuthenticatedUser, type User } from "@/lib/users";
 import { LocationSelector } from "./LocationSelector";
 import { AttendanceCard } from "./AttendanceCard";
 import { LocationCard } from "./LocationCard";
@@ -43,6 +43,8 @@ export default function DashboardClient() {
   const [isInsideGeofence, setIsInsideGeofence] = useState(false);
   const [selfie, setSelfie] = useState<string | null>(null);
   const { toast } = useToast();
+  const [user, setUser] = useState<User | null>(null);
+
 
   const updateAttendanceHistory = (newRecord: AttendanceRecord) => {
     const historyString = localStorage.getItem("geoclock_attendance_history_all");
@@ -62,7 +64,6 @@ export default function DashboardClient() {
   }, [toast]);
 
   const handleClockIn = useCallback(() => {
-    const user = getAuthenticatedUser();
     if (!user) return;
     if (!selfie) {
         toast({
@@ -80,10 +81,9 @@ export default function DashboardClient() {
     localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
     updateAttendanceHistory({ ...record, userId: user.id });
     toast({ title: "Clocked In", description: `You've successfully clocked in.` });
-  }, [toast, selfie]);
+  }, [toast, selfie, user]);
   
   const handleClockOut = useCallback(() => {
-    const user = getAuthenticatedUser();
     if (!user) return;
     const now = Date.now();
     const newStatus: AttendanceStatus = "Clocked Out";
@@ -94,15 +94,17 @@ export default function DashboardClient() {
     localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
     updateAttendanceHistory({ ...record, userId: user.id });
     toast({ title: "Clocked Out", description: "You've successfully clocked out." });
-  }, [toast]);
+  }, [toast, user]);
 
   const handleSelfieTaken = useCallback((imageDataUrl: string) => {
     setSelfie(imageDataUrl);
   }, []);
 
   useEffect(() => {
-    const user = getAuthenticatedUser();
-    if (!user) {
+    const authenticatedUser = getAuthenticatedUser();
+    setUser(authenticatedUser);
+
+    if (!authenticatedUser) {
         setIsLoading(false);
         return;
     }
@@ -112,7 +114,7 @@ export default function DashboardClient() {
       setWorksite(JSON.parse(savedWorksite));
     }
     
-    const savedAttendance = localStorage.getItem(`geoclock_attendance_${user.id}`);
+    const savedAttendance = localStorage.getItem(`geoclock_attendance_${authenticatedUser.id}`);
     if (savedAttendance) {
         const {status, time, selfie: savedSelfie} = JSON.parse(savedAttendance);
         setAttendanceStatus(status);
@@ -120,32 +122,37 @@ export default function DashboardClient() {
         setSelfie(savedSelfie);
     }
 
-    // Fetch AI suggestions or load from cache
-    const fetchSuggestions = async () => {
-        try {
-            // Mock location history for AI suggestion
-            const locationHistory = JSON.stringify([
-                { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-26T09:05:00Z" },
-                { lat: 34.0522, lon: -118.2437, timestamp: "2023-10-27T14:30:00Z" },
-                { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-28T09:01:00Z" },
-                { lat: 40.7128, lon: -74.0060, timestamp: "2023-10-28T08:59:00Z" },
-                { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-29T17:05:00Z" },
-            ]);
-            
-            const result = await suggestLocations({ locationHistory });
-            setSuggestedLocations(result.suggestedLocations);
-        } catch (error) {
-            console.error("AI suggestion error:", error);
-            toast({ variant: "destructive", title: "AI Error", description: "Could not fetch location suggestions." });
-        } finally {
-            setIsLoading(false);
-        }
-    };
-    
-    fetchSuggestions();
+    if (authenticatedUser.role === 'labor') {
+        // Fetch AI suggestions or load from cache
+        const fetchSuggestions = async () => {
+            try {
+                // Mock location history for AI suggestion
+                const locationHistory = JSON.stringify([
+                    { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-26T09:05:00Z" },
+                    { lat: 34.0522, lon: -118.2437, timestamp: "2023-10-27T14:30:00Z" },
+                    { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-28T09:01:00Z" },
+                    { lat: 40.7128, lon: -74.0060, timestamp: "2023-10-28T08:59:00Z" },
+                    { lat: 37.7749, lon: -122.4194, timestamp: "2023-10-29T17:05:00Z" },
+                ]);
+                
+                const result = await suggestLocations({ locationHistory });
+                setSuggestedLocations(result.suggestedLocations);
+            } catch (error) {
+                console.error("AI suggestion error:", error);
+                toast({ variant: "destructive", title: "AI Error", description: "Could not fetch location suggestions." });
+            } finally {
+                setIsLoading(false);
+            }
+        };
+        fetchSuggestions();
+    } else {
+        setIsLoading(false);
+    }
   }, [toast]);
 
   useEffect(() => {
+    if (user?.role !== 'labor') return;
+
     // Geolocation watcher
     if (!("geolocation" in navigator)) {
       toast({ variant: "destructive", title: "Geolocation Error", description: "Geolocation is not supported by your browser." });
@@ -166,7 +173,7 @@ export default function DashboardClient() {
     );
 
     return () => navigator.geolocation.clearWatch(watcher);
-  }, [toast]);
+  }, [toast, user]);
 
   useEffect(() => {
     // Geofence check
@@ -195,7 +202,6 @@ export default function DashboardClient() {
     );
   }
 
-  const user = getAuthenticatedUser();
   if (user?.role === "labor" && !worksite) {
     return (
       <LocationSelector
