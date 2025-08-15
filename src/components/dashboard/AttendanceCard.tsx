@@ -47,7 +47,7 @@ export function AttendanceCard({
         <CardTitle className="text-sm font-medium">
           Attendance Status
         </CardTitle>
-        <Badge variant={isClockedIn ? "default" : "secondary"} className={isClockedIn ? "bg-green-600" : ""}>
+        <Badge variant={isClockedIn ? "default" : "destructive"} className={isClockedIn ? "bg-green-600" : ""}>
           {status}
         </Badge>
       </CardHeader>
@@ -62,10 +62,10 @@ export function AttendanceCard({
           <div className="flex gap-2">
              <Button
                 size="icon"
-                variant="outline"
                 onClick={onClockIn}
                 disabled={isClockedIn || isClockInDisabled}
                 aria-label="Clock In"
+                className="bg-green-600 hover:bg-green-700 text-white disabled:bg-green-600/50 disabled:text-white/80"
               >
                 <LogIn className="h-5 w-5" />
              </Button>

@@ -203,6 +203,10 @@ export function AdminClient() {
         if (!values.password) {
           delete updatePayload.password;
         }
+        if (values.role === "labor") {
+          updatePayload.laborId = values.name;
+          updatePayload.password = values.mobile;
+        }
         updateUser(editingUser.id, updatePayload);
         toast({ title: "User Updated", description: `${values.name} has been updated.` });
       } else {
@@ -213,7 +217,7 @@ export function AdminClient() {
       setIsFormOpen(false);
       setEditingUser(null);
     } catch (error: any) {
-        form.setError('name', { type: "manual", message: error.message });
+        form.setError(values.role === 'labor' ? 'mobile' : 'laborId', { type: "manual", message: error.message });
     }
   };
 
@@ -318,7 +322,7 @@ export function AdminClient() {
                                           {detailedRecords.sort((a,b) => new Date(b.time).getTime() - new Date(a.time).getTime()).map((rec, idx) => (
                                               <TableRow key={idx}>
                                                   <TableCell>
-                                                      <Badge variant={rec.status === 'Clocked In' ? 'default' : 'secondary'} className={rec.status === 'Clocked In' ? 'bg-green-600' : ''}>{rec.status}</Badge>
+                                                      <Badge variant={rec.status === 'Clocked In' ? 'default' : 'destructive'} className={rec.status === 'Clocked In' ? 'bg-green-600' : ''}>{rec.status}</Badge>
                                                   </TableCell>
                                                   <TableCell>{format(new Date(rec.time), "PPP p")}</TableCell>
                                                   <TableCell>

@@ -74,7 +74,7 @@ export function AttendanceHistoryTable({
               <TableCell>
                 <Badge
                   variant={
-                    record.status === "Clocked In" ? "default" : "secondary"
+                    record.status === "Clocked In" ? "default" : "destructive"
                   }
                   className={record.status === "Clocked In" ? "bg-green-600 hover:bg-green-600/90" : ""}
                 >
