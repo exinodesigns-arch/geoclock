@@ -60,7 +60,7 @@ export function CameraCard({
 
   const startCamera = useCallback(async () => {
     if (stream) {
-      stopCamera();
+        stopCamera();
     }
     
     if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
@@ -103,26 +103,33 @@ export function CameraCard({
 
 
   const handleCapture = () => {
-    if (videoRef.current && canvasRef.current) {
+    if (videoRef.current && canvasRef.current && isCameraOn) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
       if (context) {
+        // Flip the image horizontally for front-facing camera
         if (!isClockedIn) {
-          context.translate(canvas.width, 0);
+          context.translate(video.videoWidth, 0);
           context.scale(-1, 1);
         }
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
         const imageDataUrl = canvas.toDataURL("image/webp");
         onPhotoTaken(imageDataUrl);
         stopCamera();
       }
+    } else {
+        toast({
+            variant: "destructive",
+            title: "Camera Not Ready",
+            description: "Please wait for the camera to start before capturing.",
+        });
     }
   };
 
-  const handleManualClockIn = () => {
+  const handleManualClockInOut = () => {
     onPhotoTaken(null);
   };
   
@@ -228,7 +235,7 @@ export function CameraCard({
               Upload Photo
             </Button>
              <Button
-              onClick={handleManualClockIn}
+              onClick={handleManualClockInOut}
               disabled={isProcessing}
             >
               {isClockedIn ? 'Manual Clock Out' : 'Manual Clock In'}
