@@ -95,10 +95,10 @@ export default function DashboardClient({ user }: DashboardClientProps) {
             setSelectedWorksite(null);
         }
 
-        toast({ title: `Clocked ${status === 'Clocked In' ? 'In' : 'Out'}`, description: `You've successfully clocked ${status === 'Clocked In' ? 'in at' : 'out from'} ${selectedWorksite.name}.` });
+        toast({ title: `Successfully Clocked ${status === 'Clocked In' ? 'In' : 'Out'}`, description: `You've clocked ${status === 'Clocked In' ? 'in at' : 'out from'} ${selectedWorksite.name}.` });
     } catch (error) {
         console.error("Error processing attendance: ", error);
-        toast({ variant: "destructive", title: "Error", description: "Could not save attendance record." });
+        toast({ variant: "destructive", title: "Error", description: "Could not save attendance record. Please try again." });
     } finally {
         setIsProcessing(false);
     }
