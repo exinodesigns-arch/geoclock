@@ -57,7 +57,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   
   const { toast } = useToast();
 
-  const handlePhotoTaken = async (photo: string) => {
+  const handlePhotoTaken = async (photo: string | null) => {
     if (!selectedWorksite) {
         toast({ variant: "destructive", title: "Error", description: "No worksite selected." });
         return;
@@ -67,12 +67,15 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     const status: AttendanceStatus = attendanceStatus === 'Clocked In' ? 'Clocked Out' : 'Clocked In';
 
     try {
-        const response = await fetch(photo);
-        const blob = await response.blob();
+        let photoUrl: string | null = null;
+        if(photo) {
+            const response = await fetch(photo);
+            const blob = await response.blob();
 
-        const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
-        const uploadResult = await uploadBytes(storageRef, blob);
-        const photoUrl = await getDownloadURL(uploadResult.ref);
+            const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
+            const uploadResult = await uploadBytes(storageRef, blob);
+            photoUrl = await getDownloadURL(uploadResult.ref);
+        }
 
         const record = {
             userId: user.id,
@@ -88,7 +91,6 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         const now = Date.now();
         setClockInTime(status === 'Clocked In' ? now : null);
         
-        // Reset to project selection after clocking out
         if (status === 'Clocked Out') {
             setSelectedWorksite(null);
         }

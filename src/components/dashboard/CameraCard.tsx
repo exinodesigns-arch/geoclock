@@ -10,7 +10,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Camera, AlertTriangle, Clock, LogIn, LogOut, Loader2 } from "lucide-react";
+import { Camera, AlertTriangle, Clock, LogIn, LogOut, Loader2, Upload } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "../ui/badge";
@@ -19,7 +19,7 @@ import { format, formatDistanceToNow } from "date-fns";
 type CameraCardProps = {
   attendanceStatus: "Clocked In" | "Clocked Out";
   clockInTime: number | null;
-  onPhotoTaken: (imageDataUrl: string) => void;
+  onPhotoTaken: (imageDataUrl: string | null) => void;
   isProcessing: boolean;
   worksiteName: string;
 };
@@ -33,6 +33,7 @@ export function CameraCard({
 }: CameraCardProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
@@ -59,8 +60,7 @@ export function CameraCard({
 
   const startCamera = useCallback(async () => {
     if (stream) {
-      // a stream is already active
-      return;
+      stopCamera();
     }
     
     if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
@@ -68,7 +68,6 @@ export function CameraCard({
       return;
     }
     
-    // clock-in is selfie (user), clock-out is work photo (environment)
     const facingMode = isClockedIn ? "environment" : "user";
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
@@ -89,7 +88,7 @@ export function CameraCard({
         description: `Please enable camera permissions to ${isClockedIn ? 'clock out' : 'clock in'}.`,
       });
     }
-  }, [isClockedIn, toast, stream]);
+  }, [isClockedIn, toast, stream, stopCamera]);
   
   useEffect(() => {
     if (!isProcessing) {
@@ -97,7 +96,6 @@ export function CameraCard({
     } else {
       stopCamera();
     }
-    // This cleanup function will be called when the component unmounts or before the effect runs again.
     return () => {
       stopCamera();
     };
@@ -112,7 +110,6 @@ export function CameraCard({
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
       if (context) {
-        // Flip the image horizontally for front-facing camera (selfie)
         if (!isClockedIn) {
           context.translate(canvas.width, 0);
           context.scale(-1, 1);
@@ -124,6 +121,27 @@ export function CameraCard({
       }
     }
   };
+
+  const handleManualClockIn = () => {
+    onPhotoTaken(null);
+  };
+  
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const dataUrl = e.target?.result as string;
+        onPhotoTaken(dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
 
   const clockedInDuration = clockInTime
     ? formatDistanceToNow(new Date(clockInTime), { addSuffix: true })
@@ -137,8 +155,8 @@ export function CameraCard({
             <CardTitle>{isClockedIn ? `Clock Out from ${worksiteName}` : `Clock In at ${worksiteName}`}</CardTitle>
             <CardDescription>
               {isClockedIn
-                ? "Take a photo of your work to clock out."
-                : "Take a selfie to clock in."}
+                ? "Take a photo, upload one, or clock out manually."
+                : "Take a selfie, upload one, or clock in manually."}
             </CardDescription>
           </div>
            <Badge variant={isClockedIn ? "destructive" : "default"} className={!isClockedIn ? "bg-green-600" : ""}>
@@ -164,10 +182,10 @@ export function CameraCard({
             autoPlay
             playsInline
             muted
-            // Flip the video feed for selfie view to be more intuitive
             style={{ transform: !isClockedIn ? 'scaleX(-1)' : 'none' }}
           />
           <canvas ref={canvasRef} className="hidden" />
+          <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*" />
           {isProcessing && (
              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
                 <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -180,7 +198,7 @@ export function CameraCard({
                 <AlertTriangle className="h-4 w-4" />
                 <AlertTitle>Camera Access Required</AlertTitle>
                 <AlertDescription>
-                  Please allow camera access in your browser settings.
+                  Please allow camera access or upload a photo.
                 </AlertDescription>
               </Alert>
             </div>
@@ -192,22 +210,40 @@ export function CameraCard({
              </div>
            )}
         </div>
-        <div className="flex justify-center gap-4">
-          <Button
-            onClick={startCamera}
-            variant="outline"
-            disabled={isCameraOn || hasCameraPermission === false || isProcessing}
-          >
-            Retry Camera
-          </Button>
-          <Button
-            onClick={handleCapture}
-            disabled={!isCameraOn || hasCameraPermission === false || isProcessing}
-          >
-            <Camera className="mr-2 h-4 w-4" />
-            Capture Photo
-          </Button>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <Button
+              onClick={handleCapture}
+              disabled={!isCameraOn || hasCameraPermission === false || isProcessing}
+              variant="outline"
+            >
+              <Camera className="mr-2 h-4 w-4" />
+              Capture Photo
+            </Button>
+            <Button
+              onClick={handleUploadClick}
+              disabled={isProcessing}
+              variant="outline"
+            >
+              <Upload className="mr-2 h-4 w-4" />
+              Upload Photo
+            </Button>
+             <Button
+              onClick={handleManualClockIn}
+              disabled={isProcessing}
+            >
+              {isClockedIn ? 'Manual Clock Out' : 'Manual Clock In'}
+            </Button>
         </div>
+         <div className="flex justify-center">
+            <Button
+                onClick={startCamera}
+                variant="link"
+                disabled={isProcessing}
+                className="text-xs h-auto p-0"
+              >
+                Reset Camera
+            </Button>
+         </div>
         {isClockedIn && clockInTime && (
           <div className="mt-4 flex items-center text-xs text-muted-foreground">
             <Clock className="mr-2 h-4 w-4" />
