@@ -10,7 +10,7 @@ import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
 import { ProjectSelectionDialog } from "./ProjectSelectionDialog";
 import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { ref, uploadString, getDownloadURL } from "firebase/storage";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
 
 
 type Worksite = {
@@ -73,15 +73,17 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     setIsProcessing(true);
     const { status, photo } = tempRecord;
     
-    let photoUrl = null;
-    
     try {
-      // 1. Upload photo to Cloud Storage
-      const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.jpg`);
-      const uploadResult = await uploadString(storageRef, photo, 'data_url');
-      photoUrl = await getDownloadURL(uploadResult.ref);
+      // 1. Convert base64 to Blob
+      const response = await fetch(photo);
+      const blob = await response.blob();
+      
+      // 2. Upload Blob to Cloud Storage
+      const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
+      const uploadResult = await uploadBytes(storageRef, blob);
+      const photoUrl = await getDownloadURL(uploadResult.ref);
 
-      // 2. Save record to Firestore with the photo URL
+      // 3. Save record to Firestore with the photo URL
       const record = { 
         userId: user.id,
         status, 
@@ -102,7 +104,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         console.error("Error processing attendance: ", error);
         toast({ variant: "destructive", title: "Error", description: "Could not save attendance record."})
     } finally {
-        // 3. Reset state
+        // 4. Reset state
         setIsProcessing(false);
         setIsDialogOpen(false);
         setTempRecord(null);
