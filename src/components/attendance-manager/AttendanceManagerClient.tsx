@@ -177,12 +177,13 @@ export function AttendanceManagerClient() {
   });
   
   const roleValue = form.watch('role');
+  const nameValue = form.watch('name');
   
   useEffect(() => {
     if (roleValue === 'labor') {
-      form.setValue('laborId', form.getValues('name'));
+      form.setValue('laborId', nameValue);
     }
-  }, [form, roleValue]);
+  }, [form, roleValue, nameValue]);
 
   const openAddDialog = () => {
     setEditingUser(null);
@@ -448,7 +449,15 @@ export function AttendanceManagerClient() {
                   <FormMessage />
                 </FormItem>
               )} />
-               {roleValue !== 'labor' && (
+               {roleValue === 'labor' ? (
+                 <FormField control={form.control} name="laborId" render={({ field }) => (
+                    <FormItem>
+                    <FormLabel>Username (Auto-managed)</FormLabel>
+                    <FormControl><Input readOnly disabled {...field} value={nameValue} /></FormControl>
+                    <FormMessage />
+                    </FormItem>
+                )} />
+              ) : (
                   <FormField control={form.control} name="laborId" render={({ field }) => (
                     <FormItem>
                       <FormLabel>Username</FormLabel>
