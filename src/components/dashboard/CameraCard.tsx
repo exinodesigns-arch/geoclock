@@ -48,27 +48,31 @@ export function CameraCard({
   }, []);
 
   const stopCamera = useCallback(() => {
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      setIsCameraOn(false);
-      setStream(null);
-      if (videoRef.current) {
-        videoRef.current.srcObject = null;
-      }
+    // Use the stream from the ref to avoid dependency issues
+    setStream(currentStream => {
+        if (currentStream) {
+            currentStream.getTracks().forEach((track) => track.stop());
+        }
+        return null;
+    });
+    setIsCameraOn(false);
+    if (videoRef.current) {
+      videoRef.current.srcObject = null;
     }
-  }, [stream]);
-
+  }, []);
+  
   const startCamera = useCallback(async () => {
-    if (stream) {
-        stopCamera();
-    }
-    
+    // Always stop the previous stream
+    stopCamera();
+
     if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
       setHasCameraPermission(false);
       return;
     }
     
+    setHasCameraPermission(null); // Set to loading state
     const facingMode = isClockedIn ? "environment" : "user";
+
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: facingMode },
@@ -88,18 +92,20 @@ export function CameraCard({
         description: `Please enable camera permissions to ${isClockedIn ? 'clock out' : 'clock in'}.`,
       });
     }
-  }, [isClockedIn, toast, stream, stopCamera]);
+  }, [isClockedIn, toast, stopCamera]);
   
   useEffect(() => {
-    if (!isProcessing) {
-      startCamera();
+    if (isProcessing) {
+      if(isCameraOn) stopCamera();
     } else {
-      stopCamera();
+      startCamera();
     }
+    
+    // Cleanup function to stop the camera when the component unmounts
     return () => {
       stopCamera();
     };
-  }, [isProcessing, startCamera, stopCamera]);
+  }, [isProcessing]);
 
 
   const handleCapture = () => {
@@ -111,7 +117,7 @@ export function CameraCard({
       const context = canvas.getContext("2d");
       if (context) {
         // Flip the image horizontally for front-facing camera
-        if (!isClockedIn) {
+        if (isClockedIn === false) { // only for clock-in (selfie)
           context.translate(video.videoWidth, 0);
           context.scale(-1, 1);
         }
@@ -189,7 +195,7 @@ export function CameraCard({
             autoPlay
             playsInline
             muted
-            style={{ transform: !isClockedIn ? 'scaleX(-1)' : 'none' }}
+            style={{ transform: isClockedIn === false ? 'scaleX(-1)' : 'none' }}
           />
           <canvas ref={canvasRef} className="hidden" />
           <input type="file" ref={fileInputRef} onChange={handleFileSelect} className="hidden" accept="image/*" />
@@ -248,7 +254,7 @@ export function CameraCard({
                 disabled={isProcessing}
                 className="text-xs h-auto p-0"
               >
-                Reset Camera
+                Restart Camera
             </Button>
          </div>
         {isClockedIn && clockInTime && (
