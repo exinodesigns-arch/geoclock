@@ -4,12 +4,11 @@
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/lib/users";
-import { CameraCard } from "./CameraCard";
+import { AttendanceCard } from "./AttendanceCard";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "../ui/card";
-import { db, storage } from "@/lib/firebase";
+import { db } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
 import { ArrowLeft } from "lucide-react";
@@ -20,11 +19,6 @@ type Worksite = {
   latitude: number;
   longitude: number;
   radius: number; // in meters
-};
-
-type Position = {
-  latitude: number;
-  longitude: number;
 };
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
@@ -57,7 +51,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   
   const { toast } = useToast();
 
-  const handlePhotoTaken = async (photo: string | null) => {
+  const handleClockInOut = async () => {
     if (!selectedWorksite) {
         toast({ variant: "destructive", title: "Error", description: "No worksite selected." });
         return;
@@ -67,19 +61,11 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     const status: AttendanceStatus = attendanceStatus === 'Clocked In' ? 'Clocked Out' : 'Clocked In';
 
     try {
-        let photoUrl: string | null = null;
-        
-        if (photo) {
-          const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
-          const uploadResult = await uploadString(storageRef, photo, 'data_url');
-          photoUrl = await getDownloadURL(uploadResult.ref);
-        }
-        
         const record = {
             userId: user.id,
             status,
             time: serverTimestamp(),
-            photo: photoUrl,
+            photo: null,
             worksiteName: selectedWorksite.name,
         };
 
@@ -162,10 +148,10 @@ export default function DashboardClient({ user }: DashboardClientProps) {
                         Change Project
                     </Button>
                 </div>
-                <CameraCard
+                <AttendanceCard
                     attendanceStatus={attendanceStatus}
                     clockInTime={clockInTime}
-                    onPhotoTaken={handlePhotoTaken}
+                    onClockInOut={handleClockInOut}
                     isProcessing={isProcessing}
                     worksiteName={selectedWorksite.name}
                 />
