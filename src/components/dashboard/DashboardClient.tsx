@@ -57,7 +57,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   
   const { toast } = useToast();
 
-  const handlePhotoTaken = async (photo: string | null) => {
+  const handlePhotoTaken = async (photo: string) => {
     if (!selectedWorksite) {
         toast({ variant: "destructive", title: "Error", description: "No worksite selected." });
         return;
@@ -67,16 +67,13 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     const status: AttendanceStatus = attendanceStatus === 'Clocked In' ? 'Clocked Out' : 'Clocked In';
 
     try {
-        let photoUrl: string | null = null;
-        if(photo) {
-            const response = await fetch(photo);
-            const blob = await response.blob();
+        const response = await fetch(photo);
+        const blob = await response.blob();
 
-            const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
-            const uploadResult = await uploadBytes(storageRef, blob);
-            photoUrl = await getDownloadURL(uploadResult.ref);
-        }
-
+        const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
+        const uploadResult = await uploadBytes(storageRef, blob);
+        const photoUrl = await getDownloadURL(uploadResult.ref);
+        
         const record = {
             userId: user.id,
             status,
