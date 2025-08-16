@@ -7,7 +7,11 @@ import { getAuthenticatedUser } from '@/lib/users';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedUsers } from '@/lib/users';
 
-export default function HomePage() {
+export default function HomePage({
+  searchParams,
+}: {
+  searchParams: { [key: string]: string | string[] | undefined };
+}) {
   const router = useRouter();
 
   useEffect(() => {

@@ -12,7 +12,11 @@ import { useEffect, useState } from "react";
 import type { User } from "@/lib/users";
 import { Skeleton } from "@/components/ui/skeleton";
 
-export default function DashboardPage() {
+export default function DashboardPage({
+  searchParams,
+}: {
+  searchParams: { [key: string]: string | string[] | undefined };
+}) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
