@@ -88,8 +88,8 @@ export function ProjectGalleryClient() {
         try {
             const storagePath = `gallery/${Date.now()}_${fileToUpload.name}`;
             const storageRef = ref(storage, storagePath);
-            await uploadBytes(storageRef, fileToUpload);
-            const imageUrl = await getDownloadURL(storageRef);
+            const snapshot = await uploadBytes(storageRef, fileToUpload);
+            const imageUrl = await getDownloadURL(snapshot.ref);
 
             const newItem = {
                 imageUrl,
@@ -243,3 +243,5 @@ export function ProjectGalleryClient() {
         </>
     )
 }
+
+    
