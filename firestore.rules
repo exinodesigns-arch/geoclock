@@ -1,17 +1,8 @@
-// IMPORTANT:
-// These rules are for development purposes and allow open access to your database.
-// You MUST deploy these rules from the Firebase Console for them to take effect.
-// 1. Go to your Firebase project console.
-// 2. Navigate to Build -> Firestore Database -> Rules tab.
-// 3. Copy the content of this file and paste it into the editor.
-// 4. Click "Publish".
-
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Allow read, write to all documents in the database
     match /{document=**} {
-      allow read, write: if true;
+      allow read, write: if request.time < timestamp.date(2025, 9, 16);
     }
   }
 }
