@@ -4,11 +4,12 @@
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/lib/users";
-import { AttendanceCard } from "./AttendanceCard";
+import { CameraCard } from "./CameraCard";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "../ui/card";
-import { db } from "@/lib/firebase";
+import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
 import { ArrowLeft } from "lucide-react";
@@ -51,21 +52,33 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   
   const { toast } = useToast();
 
-  const handleClockInOut = async () => {
+  const handleClockInOut = async (photoDataUrl: string | null) => {
     if (!selectedWorksite) {
         toast({ variant: "destructive", title: "Error", description: "No worksite selected." });
         return;
+    }
+    
+    if (!photoDataUrl) {
+      toast({ variant: "destructive", title: "Photo Required", description: "Please take a photo to clock in or out." });
+      return;
     }
 
     setIsProcessing(true);
     const status: AttendanceStatus = attendanceStatus === 'Clocked In' ? 'Clocked Out' : 'Clocked In';
 
     try {
+        const timestamp = Date.now();
+        const storagePath = `attendance/${user.id}/${timestamp}.webp`;
+        const storageRef = ref(storage, storagePath);
+
+        const uploadResult = await uploadString(storageRef, photoDataUrl, 'data_url');
+        const photoUrl = await getDownloadURL(uploadResult.ref);
+
         const record = {
             userId: user.id,
             status,
             time: serverTimestamp(),
-            photo: null,
+            photo: photoUrl,
             worksiteName: selectedWorksite.name,
         };
 
@@ -120,7 +133,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   }, [user]);
 
 
-  if (isLoading && user.role === 'labor') {
+  if (isLoading && (user.role === 'labor' || user.role === 'admin')) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-48 w-full" />
@@ -132,7 +145,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   return (
     <>
       <div className="space-y-6">
-        {user?.role === "labor" ? (
+        {(user?.role === "labor" || user?.role === "admin") ? (
           <>
             {!selectedWorksite ? (
               <LocationSelector 
@@ -148,10 +161,10 @@ export default function DashboardClient({ user }: DashboardClientProps) {
                         Change Project
                     </Button>
                 </div>
-                <AttendanceCard
+                <CameraCard
                     attendanceStatus={attendanceStatus}
                     clockInTime={clockInTime}
-                    onClockInOut={handleClockInOut}
+                    onPhotoTaken={handleClockInOut}
                     isProcessing={isProcessing}
                     worksiteName={selectedWorksite.name}
                 />
