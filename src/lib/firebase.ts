@@ -9,7 +9,7 @@ import { getStorage } from 'firebase/storage';
 const firebaseConfig = {
   "projectId": "geoclock-hv24l",
   "appId": "1:637907156041:web:e083b40f3adcb76ee4d398",
-  "storageBucket": "geoclock-hv24l.firebasestorage.app",
+  "storageBucket": "geoclock-hv24l.appspot.com",
   "apiKey": "AIzaSyBLuUZp8H2XnFtJnvCHW9YTiOSTWBaqErA",
   "authDomain": "geoclock-hv24l.firebaseapp.com",
   "measurementId": "",
@@ -17,7 +17,13 @@ const firebaseConfig = {
 };
 
 // Initialize Firebase
-const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
+let app;
+if (!getApps().length) {
+  app = initializeApp(firebaseConfig);
+} else {
+  app = getApp();
+}
+
 const db = getFirestore(app);
 const storage = getStorage(app);
 

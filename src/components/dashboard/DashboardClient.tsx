@@ -8,8 +8,9 @@ import { CameraCard } from "./CameraCard";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
 import { ProjectSelectionDialog } from "./ProjectSelectionDialog";
-import { db } from "@/lib/firebase";
-import { collection, addDoc, query, where, orderBy, limit, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { db, storage } from "@/lib/firebase";
+import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { ref, uploadString, getDownloadURL } from "firebase/storage";
 
 
 type Worksite = {
@@ -52,6 +53,7 @@ const PRELOADED_WORKSITES: Worksite[] = [
 
 export default function DashboardClient({ user }: DashboardClientProps) {
   const [isLoading, setIsLoading] = useState(true);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("Clocked Out");
   const [clockInTime, setClockInTime] = useState<number | null>(null);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -68,31 +70,43 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   const handleProjectSelected = async (worksiteName: string) => {
     if (!tempRecord) return;
     
+    setIsProcessing(true);
     const { status, photo } = tempRecord;
     
-    setAttendanceStatus(status);
-    const now = Date.now();
-    setClockInTime(status === 'Clocked In' ? now : null);
+    let photoUrl = null;
     
-    const record = { 
-      userId: user.id,
-      status, 
-      time: serverTimestamp(), 
-      photo, 
-      worksiteName 
-    };
-
     try {
-        await addDoc(collection(db, "attendance"), record);
-        toast({ title: `Clocked ${status === 'Clocked In' ? 'In' : 'Out'}`, description: `You've successfully clocked ${status === 'Clocked In' ? 'in at' : 'out from'} ${worksiteName}.` });
-    } catch (error) {
-        console.error("Error writing document: ", error);
-        toast({ variant: "destructive", title: "Error", description: "Could not save attendance record."})
-    }
+      // 1. Upload photo to Cloud Storage
+      const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.jpg`);
+      const uploadResult = await uploadString(storageRef, photo, 'data_url');
+      photoUrl = await getDownloadURL(uploadResult.ref);
 
-    // Reset temporary state
-    setIsDialogOpen(false);
-    setTempRecord(null);
+      // 2. Save record to Firestore with the photo URL
+      const record = { 
+        userId: user.id,
+        status, 
+        time: serverTimestamp(), 
+        photo: photoUrl, 
+        worksiteName 
+      };
+
+      await addDoc(collection(db, "attendance"), record);
+
+      setAttendanceStatus(status);
+      const now = Date.now();
+      setClockInTime(status === 'Clocked In' ? now : null);
+
+      toast({ title: `Clocked ${status === 'Clocked In' ? 'In' : 'Out'}`, description: `You've successfully clocked ${status === 'Clocked In' ? 'in at' : 'out from'} ${worksiteName}.` });
+
+    } catch (error) {
+        console.error("Error processing attendance: ", error);
+        toast({ variant: "destructive", title: "Error", description: "Could not save attendance record."})
+    } finally {
+        // 3. Reset state
+        setIsProcessing(false);
+        setIsDialogOpen(false);
+        setTempRecord(null);
+    }
   };
 
 
@@ -155,6 +169,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
       </div>
       <ProjectSelectionDialog
         isOpen={isDialogOpen}
+        isProcessing={isProcessing}
         onOpenChange={setIsDialogOpen}
         worksites={PRELOADED_WORKSITES}
         onProjectSelect={handleProjectSelected}

@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { useState } from "react";
+import { Loader2 } from "lucide-react";
 
 type Worksite = {
   name: string;
@@ -27,6 +28,7 @@ type Worksite = {
 
 type ProjectSelectionDialogProps = {
   isOpen: boolean;
+  isProcessing: boolean;
   onOpenChange: (isOpen: boolean) => void;
   worksites: Worksite[];
   onProjectSelect: (worksiteName: string) => void;
@@ -34,6 +36,7 @@ type ProjectSelectionDialogProps = {
 
 export function ProjectSelectionDialog({
   isOpen,
+  isProcessing,
   onOpenChange,
   worksites,
   onProjectSelect,
@@ -56,7 +59,7 @@ export function ProjectSelectionDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
-          <Select onValueChange={setSelectedWorksite}>
+          <Select onValueChange={setSelectedWorksite} disabled={isProcessing}>
             <SelectTrigger>
               <SelectValue placeholder="Select a project..." />
             </SelectTrigger>
@@ -70,10 +73,11 @@ export function ProjectSelectionDialog({
           </Select>
           <Button
             onClick={handleSelect}
-            disabled={!selectedWorksite}
+            disabled={!selectedWorksite || isProcessing}
             className="w-full"
           >
-            Confirm
+            {isProcessing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isProcessing ? "Processing..." : "Confirm"}
           </Button>
         </div>
       </DialogContent>
