@@ -67,7 +67,9 @@ export function CameraCard({
         return;
       }
       try {
+        // Just request, don't use the stream yet
         const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        // Stop the tracks immediately, we just wanted to confirm permission
         tempStream.getTracks().forEach(track => track.stop());
         setHasCameraPermission(true);
       } catch (error) {
@@ -78,6 +80,7 @@ export function CameraCard({
     getCameraPermission();
   }, []);
 
+  // Cleanup effect
   useEffect(() => {
     return () => {
       stopCamera();
@@ -86,6 +89,7 @@ export function CameraCard({
   
   const startCamera = async () => {
     if (isProcessing) return;
+    // ensure any existing streams are stopped
     stopCamera();
 
     const facingMode = isClockedIn ? "environment" : "user";
@@ -119,6 +123,7 @@ export function CameraCard({
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
       if (context) {
+        // Flip the image horizontally for selfie mode
         if (isClockedIn === false) { 
           context.translate(video.videoWidth, 0);
           context.scale(-1, 1);
@@ -175,6 +180,7 @@ export function CameraCard({
             playsInline
             muted
             onCanPlay={() => setIsVideoReady(true)}
+            // Apply mirroring for selfie mode
             style={{ transform: isClockedIn === false ? 'scaleX(-1)' : 'none' }}
           />
           <canvas ref={canvasRef} className="hidden" />
