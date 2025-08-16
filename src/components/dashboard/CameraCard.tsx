@@ -10,7 +10,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Camera, AlertTriangle, Clock, LogIn, LogOut } from "lucide-react";
+import { Camera, AlertTriangle, Clock, LogIn, LogOut, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Alert, AlertTitle, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "../ui/badge";
@@ -20,12 +20,16 @@ type CameraCardProps = {
   attendanceStatus: "Clocked In" | "Clocked Out";
   clockInTime: number | null;
   onPhotoTaken: (imageDataUrl: string) => void;
+  isProcessing: boolean;
+  worksiteName: string;
 };
 
 export function CameraCard({
   attendanceStatus,
   clockInTime,
   onPhotoTaken,
+  isProcessing,
+  worksiteName,
 }: CameraCardProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -54,7 +58,6 @@ export function CameraCard({
   }, [stream]);
 
   const startCamera = useCallback(async () => {
-    // Ensure any existing camera stream is stopped before starting a new one.
     if (stream) {
       stopCamera();
     }
@@ -64,7 +67,6 @@ export function CameraCard({
       return;
     }
     
-    // Use 'user' for front camera (clock-in) and 'environment' for back camera (clock-out)
     const facingMode = isClockedIn ? "environment" : "user";
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
@@ -87,17 +89,18 @@ export function CameraCard({
     }
   }, [isClockedIn, stopCamera, toast, stream]);
 
-
-  // This effect handles starting and stopping the camera when the component mounts/unmounts or the clock-in status changes.
   useEffect(() => {
-    startCamera();
+    if (!isProcessing) {
+        startCamera();
+    } else {
+        stopCamera();
+    }
 
-    // The cleanup function will be called when the component unmounts or before the effect runs again.
     return () => {
       stopCamera();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isClockedIn]); // Rerun this effect only when clock-in status changes. startCamera is not needed here.
+  }, [isClockedIn, isProcessing]);
 
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
@@ -107,7 +110,6 @@ export function CameraCard({
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
       if (context) {
-        // Flip the image horizontally for the selfie (user-facing camera)
         if (!isClockedIn) {
           context.translate(canvas.width, 0);
           context.scale(-1, 1);
@@ -115,7 +117,7 @@ export function CameraCard({
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         const imageDataUrl = canvas.toDataURL("image/webp");
         onPhotoTaken(imageDataUrl);
-        stopCamera(); // Stop the camera after taking a picture
+        stopCamera();
       }
     }
   };
@@ -129,7 +131,7 @@ export function CameraCard({
       <CardHeader>
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle>{isClockedIn ? "Clock Out" : "Clock In"}</CardTitle>
+            <CardTitle>{isClockedIn ? `Clock Out from ${worksiteName}` : `Clock In at ${worksiteName}`}</CardTitle>
             <CardDescription>
               {isClockedIn
                 ? "Take a photo of your work to clock out."
@@ -159,10 +161,15 @@ export function CameraCard({
             autoPlay
             playsInline
             muted
-             // Flip the video preview for the selfie to provide a mirror-like experience
             style={{ transform: !isClockedIn ? 'scaleX(-1)' : 'none' }}
           />
           <canvas ref={canvasRef} className="hidden" />
+          {isProcessing && (
+             <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="mt-2 text-sm text-muted-foreground">Processing attendance...</p>
+             </div>
+          )}
           {hasCameraPermission === false && (
             <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
               <Alert variant="destructive">
@@ -174,7 +181,7 @@ export function CameraCard({
               </Alert>
             </div>
           )}
-           {hasCameraPermission === null && (
+           {hasCameraPermission === null && !isProcessing && (
              <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
                 <p>Requesting camera permission...</p>
              </div>
@@ -184,13 +191,13 @@ export function CameraCard({
           <Button
             onClick={startCamera}
             variant="outline"
-            disabled={isCameraOn || hasCameraPermission === false}
+            disabled={isCameraOn || hasCameraPermission === false || isProcessing}
           >
             Retry Camera
           </Button>
           <Button
             onClick={handleCapture}
-            disabled={!isCameraOn || hasCameraPermission === false}
+            disabled={!isCameraOn || hasCameraPermission === false || isProcessing}
           >
             <Camera className="mr-2 h-4 w-4" />
             Capture Photo
@@ -199,7 +206,7 @@ export function CameraCard({
         {isClockedIn && clockInTime && (
           <div className="mt-4 flex items-center text-xs text-muted-foreground">
             <Clock className="mr-2 h-4 w-4" />
-            <span>Clocked in {clockedInDuration}</span>
+            <span>Clocked in {clockedInDuration} at {worksiteName}</span>
           </div>
         )}
       </CardContent>

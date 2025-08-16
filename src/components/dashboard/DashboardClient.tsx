@@ -6,11 +6,14 @@ import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/lib/users";
 import { CameraCard } from "./CameraCard";
 import { Skeleton } from "../ui/skeleton";
-import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "../ui/card";
 import { ProjectSelectionDialog } from "./ProjectSelectionDialog";
 import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { LocationSelector } from "./LocationSelector";
+import { Button } from "../ui/button";
+import { ArrowLeft } from "lucide-react";
 
 
 type Worksite = {
@@ -35,11 +38,6 @@ export type AttendanceRecord = {
     worksiteName: string;
 };
 
-type TempRecord = {
-  status: AttendanceStatus;
-  photo: string;
-};
-
 type DashboardClientProps = {
     user: User;
 }
@@ -56,58 +54,52 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("Clocked Out");
   const [clockInTime, setClockInTime] = useState<number | null>(null);
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [tempRecord, setTempRecord] = useState<TempRecord | null>(null);
+  const [selectedWorksite, setSelectedWorksite] = useState<Worksite | null>(null);
   
   const { toast } = useToast();
 
-  const handlePhotoTaken = (photo: string) => {
-    const status: AttendanceStatus = attendanceStatus === 'Clocked In' ? 'Clocked Out' : 'Clocked In';
-    setTempRecord({ status, photo });
-    setIsDialogOpen(true);
-  };
-  
-  const handleProjectSelected = async (worksiteName: string) => {
-    if (!tempRecord) return;
-    
+  const handlePhotoTaken = async (photo: string) => {
+    if (!selectedWorksite) {
+        toast({ variant: "destructive", title: "Error", description: "No worksite selected." });
+        return;
+    }
+
     setIsProcessing(true);
-    const { status, photo } = tempRecord;
-    
+    const status: AttendanceStatus = attendanceStatus === 'Clocked In' ? 'Clocked Out' : 'Clocked In';
+
     try {
-      // 1. Convert base64 to Blob
-      const response = await fetch(photo);
-      const blob = await response.blob();
-      
-      // 2. Upload Blob to Cloud Storage
-      const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
-      const uploadResult = await uploadBytes(storageRef, blob);
-      const photoUrl = await getDownloadURL(uploadResult.ref);
+        const response = await fetch(photo);
+        const blob = await response.blob();
 
-      // 3. Save record to Firestore with the photo URL
-      const record = { 
-        userId: user.id,
-        status, 
-        time: serverTimestamp(), 
-        photo: photoUrl, 
-        worksiteName 
-      };
+        const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
+        const uploadResult = await uploadBytes(storageRef, blob);
+        const photoUrl = await getDownloadURL(uploadResult.ref);
 
-      await addDoc(collection(db, "attendance"), record);
+        const record = {
+            userId: user.id,
+            status,
+            time: serverTimestamp(),
+            photo: photoUrl,
+            worksiteName: selectedWorksite.name,
+        };
 
-      setAttendanceStatus(status);
-      const now = Date.now();
-      setClockInTime(status === 'Clocked In' ? now : null);
+        await addDoc(collection(db, "attendance"), record);
 
-      toast({ title: `Clocked ${status === 'Clocked In' ? 'In' : 'Out'}`, description: `You've successfully clocked ${status === 'Clocked In' ? 'in at' : 'out from'} ${worksiteName}.` });
+        setAttendanceStatus(status);
+        const now = Date.now();
+        setClockInTime(status === 'Clocked In' ? now : null);
+        
+        // Reset to project selection after clocking out
+        if (status === 'Clocked Out') {
+            setSelectedWorksite(null);
+        }
 
+        toast({ title: `Clocked ${status === 'Clocked In' ? 'In' : 'Out'}`, description: `You've successfully clocked ${status === 'Clocked In' ? 'in at' : 'out from'} ${selectedWorksite.name}.` });
     } catch (error) {
         console.error("Error processing attendance: ", error);
-        toast({ variant: "destructive", title: "Error", description: "Could not save attendance record."})
+        toast({ variant: "destructive", title: "Error", description: "Could not save attendance record." });
     } finally {
-        // 4. Reset state
         setIsProcessing(false);
-        setIsDialogOpen(false);
-        setTempRecord(null);
     }
   };
 
@@ -124,13 +116,16 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         const querySnapshot = await getDocs(q);
         if (!querySnapshot.empty) {
             const records = querySnapshot.docs.map(doc => doc.data() as AttendanceRecord);
-            // Sort on the client-side
             records.sort((a, b) => b.time.toMillis() - a.time.toMillis());
             const latestRecord = records[0];
             
             setAttendanceStatus(latestRecord.status);
             if (latestRecord.status === 'Clocked In') {
                 setClockInTime(latestRecord.time.toMillis());
+                const worksite = PRELOADED_WORKSITES.find(w => w.name === latestRecord.worksiteName);
+                if (worksite) {
+                    setSelectedWorksite(worksite);
+                }
             }
         }
         setIsLoading(false);
@@ -153,11 +148,31 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     <>
       <div className="space-y-6">
         {user?.role === "labor" ? (
-          <CameraCard
-            attendanceStatus={attendanceStatus}
-            clockInTime={clockInTime}
-            onPhotoTaken={handlePhotoTaken}
-          />
+          <>
+            {!selectedWorksite ? (
+              <LocationSelector 
+                worksites={PRELOADED_WORKSITES}
+                onSelectWorksite={setSelectedWorksite}
+                isLoading={isLoading}
+              />
+            ) : (
+              <>
+                 <div className="flex justify-start">
+                    <Button variant="outline" onClick={() => setSelectedWorksite(null)}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Change Project
+                    </Button>
+                </div>
+                <CameraCard
+                    attendanceStatus={attendanceStatus}
+                    clockInTime={clockInTime}
+                    onPhotoTaken={handlePhotoTaken}
+                    isProcessing={isProcessing}
+                    worksiteName={selectedWorksite.name}
+                />
+              </>
+            )}
+          </>
         ) : (
           <Card>
               <CardHeader>
@@ -169,13 +184,6 @@ export default function DashboardClient({ user }: DashboardClientProps) {
           </Card>
         )}
       </div>
-      <ProjectSelectionDialog
-        isOpen={isDialogOpen}
-        isProcessing={isProcessing}
-        onOpenChange={setIsDialogOpen}
-        worksites={PRELOADED_WORKSITES}
-        onProjectSelect={handleProjectSelected}
-      />
     </>
   );
 }
