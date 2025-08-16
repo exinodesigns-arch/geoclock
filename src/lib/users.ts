@@ -65,16 +65,19 @@ export const addUser = async (user: Omit<User, 'id'>): Promise<User> => {
     if (userData.role === 'labor') {
         userData.laborId = userData.name;
         userData.password = userData.mobile;
-    } else {
-        const q = query(usersCollection, where("laborId", "==", userData.laborId));
-        const snapshot = await getDocs(q);
-        if (!snapshot.empty) {
-            throw new Error(`User with ID '${userData.laborId}' already exists.`);
-        }
+    }
+    
+    const existingUserQuery = query(usersCollection, where("laborId", "==", userData.laborId));
+    const snapshot = await getDocs(existingUserQuery);
+    if (!snapshot.empty) {
+        throw new Error(`User with username '${userData.laborId}' already exists.`);
     }
 
-    const docRef = await addDoc(usersCollection, userData);
-    return { ...userData, id: docRef.id };
+    const docRef = doc(usersCollection);
+    const newUser = { ...userData, id: docRef.id };
+    await setDoc(docRef, newUser);
+    
+    return newUser;
 };
 
 export const updateUser = async (userId: string, updates: Partial<Omit<User, 'id'>>): Promise<User | null> => {
@@ -82,7 +85,8 @@ export const updateUser = async (userId: string, updates: Partial<Omit<User, 'id
     
     const updateData = {...updates};
 
-    if (updateData.role === 'labor') {
+    // If name or mobile is updated for a labor user, update their credentials
+    if (updateData.role === 'labor' || (!updateData.role && (await getDoc(docRef)).data()?.role === 'labor')) {
         if(updates.name) updateData.laborId = updates.name;
         if(updates.mobile) updateData.password = updates.mobile;
     } else if (updates.laborId) {
@@ -90,7 +94,7 @@ export const updateUser = async (userId: string, updates: Partial<Omit<User, 'id
         const snapshot = await getDocs(q);
         const existingUser = snapshot.docs.find(d => d.id !== userId);
         if (existingUser) {
-            throw new Error(`User with ID '${updates.laborId}' already exists.`);
+            throw new Error(`User with username '${updates.laborId}' already exists.`);
         }
     }
 
