@@ -59,7 +59,8 @@ export function CameraCard({
 
   const startCamera = useCallback(async () => {
     if (stream) {
-      stopCamera();
+      // a stream is already active
+      return;
     }
     
     if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
@@ -67,6 +68,7 @@ export function CameraCard({
       return;
     }
     
+    // clock-in is selfie (user), clock-out is work photo (environment)
     const facingMode = isClockedIn ? "environment" : "user";
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
@@ -87,20 +89,20 @@ export function CameraCard({
         description: `Please enable camera permissions to ${isClockedIn ? 'clock out' : 'clock in'}.`,
       });
     }
-  }, [isClockedIn, stopCamera, toast, stream]);
-
+  }, [isClockedIn, toast, stream]);
+  
   useEffect(() => {
     if (!isProcessing) {
-        startCamera();
+      startCamera();
     } else {
-        stopCamera();
+      stopCamera();
     }
-
+    // This cleanup function will be called when the component unmounts or before the effect runs again.
     return () => {
       stopCamera();
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isClockedIn, isProcessing]);
+  }, [isProcessing, startCamera, stopCamera]);
+
 
   const handleCapture = () => {
     if (videoRef.current && canvasRef.current) {
@@ -110,6 +112,7 @@ export function CameraCard({
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
       if (context) {
+        // Flip the image horizontally for front-facing camera (selfie)
         if (!isClockedIn) {
           context.translate(canvas.width, 0);
           context.scale(-1, 1);
@@ -161,6 +164,7 @@ export function CameraCard({
             autoPlay
             playsInline
             muted
+            // Flip the video feed for selfie view to be more intuitive
             style={{ transform: !isClockedIn ? 'scaleX(-1)' : 'none' }}
           />
           <canvas ref={canvasRef} className="hidden" />
@@ -170,7 +174,7 @@ export function CameraCard({
                 <p className="mt-2 text-sm text-muted-foreground">Processing attendance...</p>
              </div>
           )}
-          {hasCameraPermission === false && (
+          {hasCameraPermission === false && !isProcessing && (
             <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
               <Alert variant="destructive">
                 <AlertTriangle className="h-4 w-4" />
@@ -183,7 +187,8 @@ export function CameraCard({
           )}
            {hasCameraPermission === null && !isProcessing && (
              <div className="absolute inset-0 flex flex-col items-center justify-center p-4">
-                <p>Requesting camera permission...</p>
+                <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                <p className="mt-2">Requesting camera...</p>
              </div>
            )}
         </div>

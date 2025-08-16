@@ -7,7 +7,6 @@ import type { User } from "@/lib/users";
 import { CameraCard } from "./CameraCard";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "../ui/card";
-import { ProjectSelectionDialog } from "./ProjectSelectionDialog";
 import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
