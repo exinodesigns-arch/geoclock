@@ -66,6 +66,14 @@ export function ProjectGalleryClient() {
 
         fetchGalleryItems();
     }, [user]);
+
+    const resetDialogState = () => {
+        setFileToUpload(null);
+        setDescription("");
+        if(fileInputRef.current) {
+            fileInputRef.current.value = "";
+        }
+    }
     
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
@@ -107,8 +115,7 @@ export function ProjectGalleryClient() {
             
             toast({ title: "Upload Successful", description: "Your photo has been added to the gallery." });
             setIsDialogOpen(false);
-            setFileToUpload(null);
-            setDescription("");
+            resetDialogState();
 
         } catch (error) {
             console.error("Error uploading photo:", error);
@@ -206,7 +213,12 @@ export function ProjectGalleryClient() {
             )}
 
 
-            <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+            <Dialog open={isDialogOpen} onOpenChange={(open) => {
+                setIsDialogOpen(open);
+                if(!open) {
+                    resetDialogState();
+                }
+            }}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Upload a New Photo</DialogTitle>
@@ -243,5 +255,3 @@ export function ProjectGalleryClient() {
         </>
     )
 }
-
-    
