@@ -6,6 +6,9 @@ import type { AttendanceRecord } from "@/components/dashboard/DashboardClient";
 import { AttendanceHistoryTable } from "./AttendanceHistoryTable";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { getAuthenticatedUser } from "@/lib/users";
+import { db } from "@/lib/firebase";
+import { collection, query, where, orderBy, getDocs, Timestamp } from 'firebase/firestore';
+
 
 export function ReportsClient() {
   const [attendanceHistory, setAttendanceHistory] = useState<Omit<AttendanceRecord, 'userId'>[]>([]);
@@ -17,22 +20,21 @@ export function ReportsClient() {
         setIsLoading(false);
         return;
     }
-
-    try {
-        const historyString = localStorage.getItem("geoclock_attendance_history_all");
-        if (historyString) {
-          const allHistory: AttendanceRecord[] = JSON.parse(historyString);
-          const userHistory = allHistory
-            .filter(record => record.userId === user.id)
-            .sort((a, b) => new Date(b.time).getTime() - new Date(a.time).getTime());
-          setAttendanceHistory(userHistory);
-        }
-    } catch(e) {
-        console.error("Failed to parse attendance history", e);
-        setAttendanceHistory([]);
+    
+    const fetchHistory = async () => {
+        const q = query(
+            collection(db, "attendance"),
+            where("userId", "==", user.id),
+            orderBy("time", "desc")
+        );
+        const querySnapshot = await getDocs(q);
+        const history = querySnapshot.docs.map(doc => doc.data() as Omit<AttendanceRecord, 'userId'>);
+        setAttendanceHistory(history);
+        setIsLoading(false);
     }
     
-    setIsLoading(false);
+    fetchHistory();
+
   }, []);
 
   return (

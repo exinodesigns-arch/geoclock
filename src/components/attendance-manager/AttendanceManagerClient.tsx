@@ -1,12 +1,12 @@
 
-
 "use client";
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { getAuthenticatedUser, getUsers, updateUser, addUser, removeUser, type User } from "@/lib/users";
 import { useToast } from "@/hooks/use-toast";
-import type { AttendanceRecord } from "@/components/dashboard/DashboardClient";
+import { db } from "@/lib/firebase";
+import { collection, getDocs, Timestamp } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
@@ -31,6 +31,14 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Trash2, Edit, LogIn, LogOut } from "lucide-react";
+
+type AttendanceRecord = {
+    userId: string;
+    status: "Clocked In" | "Clocked Out";
+    time: Timestamp;
+    photo: string | null;
+    worksiteName: string;
+};
 
 type LaborReport = {
   user: User;
@@ -74,28 +82,28 @@ export function AttendanceManagerClient() {
       return;
     }
     setCurrentUser(user);
-
-    const allUsers = getUsers();
-    setUsers(allUsers);
     
-    const initialWages: Record<string, string> = {};
-    allUsers.forEach(u => {
-      if (u.role === 'labor' && u.wage) {
-        initialWages[u.id] = String(u.wage);
-      }
-    });
-    setWages(initialWages);
+    const fetchData = async () => {
+        const allUsers = await getUsers();
+        setUsers(allUsers);
+        
+        const initialWages: Record<string, string> = {};
+        allUsers.forEach(u => {
+          if (u.role === 'labor' && u.wage) {
+            initialWages[u.id] = String(u.wage);
+          }
+        });
+        setWages(initialWages);
 
-    try {
-        const recordsString = localStorage.getItem("geoclock_attendance_history_all");
-        const records: AttendanceRecord[] = recordsString ? JSON.parse(recordsString) : [];
+        const recordsSnapshot = await getDocs(collection(db, "attendance"));
+        const records = recordsSnapshot.docs.map(doc => doc.data() as AttendanceRecord);
         setAllRecords(records);
-    } catch(e) {
-        console.error("Failed to parse attendance history", e);
-        setAllRecords([]);
-    }
-    
-    setIsLoading(false);
+        
+        setIsLoading(false);
+    };
+
+    fetchData();
+
   }, [router, toast]);
   
   useEffect(() => {
@@ -111,7 +119,7 @@ export function AttendanceManagerClient() {
         const clockInDays = new Set<string>();
         records.forEach(record => {
             if (record.status === "Clocked In") {
-                const day = format(startOfDay(new Date(record.time)), 'yyyy-MM-dd');
+                const day = format(startOfDay(record.time.toDate()), 'yyyy-MM-dd');
                 clockInDays.add(day);
             }
         });
@@ -121,8 +129,8 @@ export function AttendanceManagerClient() {
     const reports = laborUsers.map((user) => {
       const userRecords = allRecords.filter((r) => r.userId === user.id);
       
-      const weeklyRecords = userRecords.filter((r) => isWithinInterval(new Date(r.time), weeklyInterval));
-      const monthlyRecords = userRecords.filter((r) => isWithinInterval(new Date(r.time), monthlyInterval));
+      const weeklyRecords = userRecords.filter((r) => isWithinInterval(r.time.toDate(), weeklyInterval));
+      const monthlyRecords = userRecords.filter((r) => isWithinInterval(r.time.toDate(), monthlyInterval));
       
       const weeklyDays = calculateDaysWorked(weeklyRecords);
       const monthlyDays = calculateDaysWorked(monthlyRecords);
@@ -145,14 +153,14 @@ export function AttendanceManagerClient() {
     setWages(prev => ({...prev, [userId]: value}));
   };
   
-  const handleUpdateWage = (userId: string) => {
+  const handleUpdateWage = async (userId: string) => {
     const newWage = parseFloat(wages[userId]);
     if (isNaN(newWage) || newWage < 0) {
       toast({ variant: "destructive", title: "Invalid Wage", description: "Please enter a valid positive number for the wage." });
       return;
     }
-    updateUser(userId, { wage: newWage });
-    setUsers(getUsers());
+    await updateUser(userId, { wage: newWage });
+    setUsers(await getUsers());
     toast({ title: "Wage Updated", description: `Daily wage for the user has been updated.` });
   };
 
@@ -169,6 +177,12 @@ export function AttendanceManagerClient() {
   });
   
   const roleValue = form.watch('role');
+  
+  useEffect(() => {
+    if (roleValue === 'labor') {
+      form.setValue('laborId', form.getValues('name'));
+    }
+  }, [form, roleValue]);
 
   const openAddDialog = () => {
     setEditingUser(null);
@@ -196,24 +210,20 @@ export function AttendanceManagerClient() {
     setIsFormOpen(true);
   };
 
-  const handleFormSubmit = (values: UserFormData) => {
+  const handleFormSubmit = async (values: UserFormData) => {
     try {
       if (editingUser) {
         const updatePayload: Partial<User> = { ...values };
         if (!values.password) {
           delete updatePayload.password;
         }
-         if (values.role === "labor") {
-          updatePayload.laborId = values.name;
-          updatePayload.password = values.mobile;
-        }
-        updateUser(editingUser.id, updatePayload);
+        await updateUser(editingUser.id, updatePayload);
         toast({ title: "User Updated", description: `${values.name} has been updated.` });
       } else {
-        addUser(values);
+        await addUser(values);
         toast({ title: "User Added", description: `${values.name} has been added.` });
       }
-      setUsers(getUsers());
+      setUsers(await getUsers());
       setIsFormOpen(false);
       setEditingUser(null);
     } catch (error: any) {
@@ -221,14 +231,14 @@ export function AttendanceManagerClient() {
     }
   };
 
-  const handleRemoveUser = (userId: string, userName: string) => {
+  const handleRemoveUser = async (userId: string, userName: string) => {
     if (currentUser?.id === userId) {
       toast({ variant: "destructive", title: "Cannot remove self", description: "You cannot remove your own account." });
       return;
     }
     if (confirm(`Are you sure you want to remove ${userName}? This action cannot be undone.`)) {
-        removeUser(userId);
-        setUsers(getUsers());
+        await removeUser(userId);
+        setUsers(await getUsers());
         toast({ variant: "destructive", title: "User Removed", description: `${userName} has been removed.` });
     }
   };
@@ -319,7 +329,7 @@ export function AttendanceManagerClient() {
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
-                                        {detailedRecords.sort((a,b) => new Date(b.time).getTime() - new Date(a.time).getTime()).map((rec, idx) => (
+                                        {detailedRecords.sort((a,b) => b.time.toMillis() - a.time.toMillis()).map((rec, idx) => (
                                             <TableRow key={idx}>
                                                 <TableCell>
                                                     <Badge
@@ -330,7 +340,7 @@ export function AttendanceManagerClient() {
                                                       {rec.status}
                                                     </Badge>
                                                 </TableCell>
-                                                <TableCell>{format(new Date(rec.time), "PPP p")}</TableCell>
+                                                <TableCell>{format(rec.time.toDate(), "PPP p")}</TableCell>
                                                 <TableCell>
                                                 {rec.photo ? (
                                                     <Image

@@ -15,9 +15,10 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LogIn, LogOut } from "lucide-react";
+import type { Timestamp } from "firebase/firestore";
 
 type AttendanceHistoryTableProps = {
-  records: Omit<AttendanceRecord, 'userId'>[];
+  records: Omit<AttendanceRecord, 'userId' | 'time'> & { time: Timestamp }[];
   isLoading: boolean;
 };
 
@@ -84,14 +85,14 @@ export function AttendanceHistoryTable({
               </TableCell>
               <TableCell className="font-medium">
                 {record.time
-                  ? format(new Date(record.time), "PPP p")
+                  ? format(record.time.toDate(), "PPP p")
                   : "N/A"}
               </TableCell>
               <TableCell className="text-center">
                 {record.photo ? (
                   <Image
                     src={record.photo}
-                    alt={`Attendance photo at ${record.time}`}
+                    alt={`Attendance photo`}
                     width={40}
                     height={40}
                     className="rounded-full mx-auto border"

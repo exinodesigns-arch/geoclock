@@ -1,6 +1,9 @@
 
 'use client';
 
+import { db } from './firebase';
+import { collection, getDocs, doc, getDoc, addDoc, setDoc, deleteDoc, query, where, limit, writeBatch } from 'firebase/firestore';
+
 export type UserRole = "admin" | "site-engineer" | "labor";
 
 export type User = {
@@ -13,147 +16,112 @@ export type User = {
   wage?: number; // Daily wage
 };
 
-// NOTE: In a real application, passwords should be securely hashed and not stored in plain text.
-// This is for demonstration purposes only.
-const initialUsers: User[] = [
-    { id: '1', laborId: 'admin', mobile: '1234567890', password: 'password', role: 'admin', name: 'Admin User' },
-    { id: '2', laborId: 'engineer1', mobile: '1234567891', password: 'password', role: 'site-engineer', name: 'Site Engineer One'},
-    { id: '5', laborId: 'Mussed', mobile: '9876543210', name: 'Mussed', role: 'labor', wage: 1050 },
-    { id: '6', laborId: 'Sanidul', mobile: '9876543211', name: 'Sanidul', role: 'labor', wage: 700 },
-    { id: '7', laborId: 'Rasidul', mobile: '9876543212', name: 'Rasidul', role: 'labor', wage: 700 },
-    { id: '8', laborId: 'Mohabul', mobile: '9876543213', name: 'Mohabul', role: 'labor', wage: 700 },
-    { id: '9', laborId: 'Riyaz', mobile: '9876543214', name: 'Riyaz', role: 'labor', wage: 700 },
-    { id: '10', laborId: 'Firoz', mobile: '9876543215', name: 'Firoz', role: 'labor', wage: 700 },
-    { id: '11', laborId: 'Sahidul', mobile: '9876543216', name: 'Sahidul', role: 'labor', wage: 1000 },
-    { id: '12', laborId: 'Alom', mobile: '9876543217', name: 'Alom', role: 'labor', wage: 700 },
-    { id: '13', laborId: 'Bappi', mobile: '9876543218', name: 'Bappi', role: 'labor', wage: 1200 },
-    { id: '14', laborId: 'Rubbel', mobile: '9876543219', name: 'Rubbel', role: 'labor', wage: 700 },
-    { id: '15', laborId: 'Muzammil', mobile: '9876543220', name: 'Muzammil', role: 'labor', wage: 700 },
-    { id: '16', laborId: 'rajibul', mobile: '9876543221', name: 'rajibul', role: 'labor', wage: 700 },
-    { id: '17', laborId: 'New Labor', mobile: '5555555555', name: 'New Labor', role: 'labor', wage: 600 },
-    { id: '18', laborId: 'Labor Test', mobile: '55555-55555', name: 'Labor Test', role: 'labor', wage: 650 },
-    { id: '19', laborId: 'labor123', mobile: '55555-55555', name: 'labor123', role: 'labor', wage: 500 },
+const initialUsers: Omit<User, 'id'>[] = [
+    { laborId: 'admin', mobile: '1234567890', password: 'password', role: 'admin', name: 'Admin User' },
+    { laborId: 'engineer', mobile: '1234567891', password: 'password', role: 'site-engineer', name: 'Site Engineer'},
+    { laborId: 'User One', mobile: '1234567890', name: 'User One', role: 'labor', wage: 1050, password: '1234567890' },
+    { laborId: 'User Two', mobile: '0987654321', name: 'User Two', role: 'labor', wage: 700, password: '0987654321' },
 ];
 
-const USERS_STORAGE_KEY = 'geoclock_users';
+const usersCollection = collection(db, 'users');
 
-const getStoredUsers = (): User[] => {
-  if (typeof window === 'undefined') {
-    return initialUsers;
-  }
-  try {
-    const storedUsers = localStorage.getItem(USERS_STORAGE_KEY);
-    if (storedUsers) {
-      return JSON.parse(storedUsers) as User[];
-    } 
-    // If no users in local storage, initialize them
-    const usersWithPasswords = initialUsers.map(u => {
-      if (u.role === 'labor') {
-        return {...u, laborId: u.name, password: u.mobile};
-      }
-      return u;
-    });
-    localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(usersWithPasswords));
-    return usersWithPasswords;
-  } catch (error) {
-    console.error("Failed to access or parse users from localStorage", error);
-    // Fallback to initial users if local storage fails
-    return initialUsers.map(u => {
-      if (u.role === 'labor') {
-        return {...u, laborId: u.name, password: u.mobile};
-      }
-      return u;
-    });
-  }
-};
-
-const setStoredUsers = (users: User[]) => {
-    if (typeof window !== 'undefined') {
-        localStorage.setItem(USERS_STORAGE_KEY, JSON.stringify(users));
+export const seedUsers = async () => {
+    const q = query(usersCollection, limit(1));
+    const snapshot = await getDocs(q);
+    if (snapshot.empty) {
+        const batch = writeBatch(db);
+        initialUsers.forEach(userData => {
+            const docRef = doc(usersCollection);
+            const userWithId = { ...userData, id: docRef.id };
+             // For labor users, ensure laborId is name and password is mobile
+            if (userWithId.role === 'labor') {
+                userWithId.laborId = userWithId.name;
+                userWithId.password = userWithId.mobile;
+            }
+            batch.set(docRef, userWithId);
+        });
+        await batch.commit();
+        console.log("Seeded initial users.");
     }
 };
 
-export const getUsers = (): User[] => {
-  return getStoredUsers();
+export const getUsers = async (): Promise<User[]> => {
+  const snapshot = await getDocs(usersCollection);
+  return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 };
 
-export const getUserById = (userId: string): User | undefined => {
-    const users = getStoredUsers();
-    return users.find(user => user.id === userId);
+export const getUserById = async (userId: string): Promise<User | undefined> => {
+    const docRef = doc(db, 'users', userId);
+    const docSnap = await getDoc(docRef);
+    if (docSnap.exists()) {
+        return { id: docSnap.id, ...docSnap.data() } as User;
+    }
+    return undefined;
 };
 
-export const addUser = (user: Omit<User, 'id'>): User => {
-  const users = getStoredUsers();
-  
-  const newUser: User = { 
-    ...user, 
-    id: new Date().toISOString() + Math.random(),
-  };
-
-  if (newUser.role === 'labor') {
-    newUser.laborId = newUser.name;
-    newUser.password = newUser.mobile;
-  } else {
-    if (!newUser.laborId || users.some(u => u.laborId.toLowerCase() === newUser.laborId!.toLowerCase())) {
-        throw new Error(`User with ID '${newUser.laborId}' already exists.`);
-    }
-    if (!newUser.password) {
-        throw new Error('Password is required for admins and site engineers.');
-    }
-  }
-
-  const updatedUsers = [...users, newUser];
-  setStoredUsers(updatedUsers);
-  return newUser;
-};
-
-export const updateUser = (userId: string, updates: Partial<Omit<User, 'id'>>): User | null => {
-    let users = getStoredUsers();
-    const userIndex = users.findIndex(user => user.id === userId);
-    if (userIndex === -1) {
-        return null;
-    }
+export const addUser = async (user: Omit<User, 'id'>): Promise<User> => {
+    let userData = { ...user };
     
-    const originalUser = users[userIndex];
-    const updatedUser = { ...originalUser, ...updates };
-
-    if (updatedUser.role === 'labor') {
-        updatedUser.laborId = updatedUser.name;
-        updatedUser.password = updatedUser.mobile;
+    if (userData.role === 'labor') {
+        userData.laborId = userData.name;
+        userData.password = userData.mobile;
     } else {
-        if (updates.laborId && users.some(u => u.id !== userId && u.laborId.toLowerCase() === updates.laborId?.toLowerCase())) {
+        const q = query(usersCollection, where("laborId", "==", userData.laborId));
+        const snapshot = await getDocs(q);
+        if (!snapshot.empty) {
+            throw new Error(`User with ID '${userData.laborId}' already exists.`);
+        }
+    }
+
+    const docRef = await addDoc(usersCollection, userData);
+    return { ...userData, id: docRef.id };
+};
+
+export const updateUser = async (userId: string, updates: Partial<Omit<User, 'id'>>): Promise<User | null> => {
+    const docRef = doc(db, 'users', userId);
+    
+    const updateData = {...updates};
+
+    if (updateData.role === 'labor') {
+        if(updates.name) updateData.laborId = updates.name;
+        if(updates.mobile) updateData.password = updates.mobile;
+    } else if (updates.laborId) {
+        const q = query(usersCollection, where("laborId", "==", updates.laborId));
+        const snapshot = await getDocs(q);
+        const existingUser = snapshot.docs.find(d => d.id !== userId);
+        if (existingUser) {
             throw new Error(`User with ID '${updates.laborId}' already exists.`);
         }
     }
-    
-    users[userIndex] = updatedUser;
 
-    setStoredUsers(users);
-    return users[userIndex];
+    await setDoc(docRef, updateData, { merge: true });
+    const updatedDoc = await getDoc(docRef);
+    
+    return updatedDoc.exists() ? { id: updatedDoc.id, ...updatedDoc.data() } as User : null;
 }
 
-export const removeUser = (userId: string): void => {
-  const users = getStoredUsers();
-  const updatedUsers = users.filter(user => user.id !== userId);
-  setStoredUsers(updatedUsers);
+export const removeUser = async (userId: string): Promise<void> => {
+  const docRef = doc(db, 'users', userId);
+  await deleteDoc(docRef);
 };
 
-export const authenticateUser = (laborId: string, password: string): User | null => {
-    const users = getStoredUsers();
-    const user = users.find(u => u.laborId.toLowerCase() === laborId.toLowerCase());
-
-    if (!user) {
+export const authenticateUser = async (laborId: string, password: string): Promise<User | null> => {
+    const q = query(usersCollection, where("laborId", "==", laborId));
+    const snapshot = await getDocs(q);
+    
+    if (snapshot.empty) {
         return null;
     }
     
-    const isPasswordCorrect = user.password === password;
-
-    if(isPasswordCorrect) {
+    const user = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as User;
+    
+    if (user.password === password) {
         if (typeof window !== 'undefined') {
             localStorage.setItem('geoclock_user', JSON.stringify(user));
         }
         return user;
     }
+    
     return null;
 }
 
@@ -164,10 +132,7 @@ export const getAuthenticatedUser = (): User | null => {
     const userString = localStorage.getItem('geoclock_user');
     try {
         if (userString) {
-          const user: User = JSON.parse(userString);
-          // Re-fetch from master list to ensure data is up-to-date and consistent
-          const allUsers = getStoredUsers();
-          return allUsers.find(u => u.id === user.id) || null;
+            return JSON.parse(userString) as User;
         }
         return null;
     } catch(e) {

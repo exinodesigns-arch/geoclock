@@ -1,15 +1,32 @@
-import { LoginForm } from '@/components/auth/LoginForm';
-import { Logo } from '@/components/icons/Logo';
 
-export default function LoginPage() {
+"use client";
+
+import { useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { getAuthenticatedUser } from '@/lib/users';
+import { Skeleton } from '@/components/ui/skeleton';
+import { seedUsers } from '@/lib/users';
+
+export default function HomePage() {
+  const router = useRouter();
+
+  useEffect(() => {
+    const seed = async () => {
+      await seedUsers();
+    }
+    seed();
+    
+    const user = getAuthenticatedUser();
+    if (user) {
+      router.push('/dashboard');
+    } else {
+      router.push('/login');
+    }
+  }, [router]);
+
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
-      <div className="w-full max-w-md">
-        <div className="flex justify-center mb-6">
-            <Logo className="h-16 w-16 text-primary" />
-        </div>
-        <LoginForm />
-      </div>
-    </main>
+    <div className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
+      <Skeleton className="h-48 w-full max-w-md" />
+    </div>
   );
 }

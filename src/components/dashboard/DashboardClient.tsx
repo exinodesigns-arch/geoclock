@@ -8,6 +8,9 @@ import { CameraCard } from "./CameraCard";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent } from "../ui/card";
 import { ProjectSelectionDialog } from "./ProjectSelectionDialog";
+import { db } from "@/lib/firebase";
+import { collection, addDoc, query, where, orderBy, limit, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
+
 
 type Worksite = {
   name: string;
@@ -26,7 +29,7 @@ type AttendanceStatus = "Clocked Out" | "Clocked In";
 export type AttendanceRecord = {
     userId: string;
     status: AttendanceStatus;
-    time: number;
+    time: Timestamp;
     photo: string | null;
     worksiteName: string;
 };
@@ -62,24 +65,30 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     setIsDialogOpen(true);
   };
   
-  const handleProjectSelected = (worksiteName: string) => {
+  const handleProjectSelected = async (worksiteName: string) => {
     if (!tempRecord) return;
     
-    const now = Date.now();
     const { status, photo } = tempRecord;
     
     setAttendanceStatus(status);
+    const now = Date.now();
     setClockInTime(status === 'Clocked In' ? now : null);
     
-    const record: Omit<AttendanceRecord, 'userId'> = { status, time: now, photo, worksiteName };
-    localStorage.setItem(`geoclock_attendance_${user.id}`, JSON.stringify(record));
-    
-    const historyString = localStorage.getItem("geoclock_attendance_history_all");
-    const history: AttendanceRecord[] = historyString ? JSON.parse(historyString) : [];
-    history.push({ ...record, userId: user.id });
-    localStorage.setItem("geoclock_attendance_history_all", JSON.stringify(history));
-    
-    toast({ title: `Clocked ${status === 'Clocked In' ? 'In' : 'Out'}`, description: `You've successfully clocked ${status === 'Clocked In' ? 'in at' : 'out from'} ${worksiteName}.` });
+    const record = { 
+      userId: user.id,
+      status, 
+      time: serverTimestamp(), 
+      photo, 
+      worksiteName 
+    };
+
+    try {
+        await addDoc(collection(db, "attendance"), record);
+        toast({ title: `Clocked ${status === 'Clocked In' ? 'In' : 'Out'}`, description: `You've successfully clocked ${status === 'Clocked In' ? 'in at' : 'out from'} ${worksiteName}.` });
+    } catch (error) {
+        console.error("Error writing document: ", error);
+        toast({ variant: "destructive", title: "Error", description: "Could not save attendance record."})
+    }
 
     // Reset temporary state
     setIsDialogOpen(false);
@@ -88,20 +97,28 @@ export default function DashboardClient({ user }: DashboardClientProps) {
 
 
   useEffect(() => {
-    const savedAttendance = localStorage.getItem(`geoclock_attendance_${user.id}`);
-    if (savedAttendance) {
-        try {
-            const { status, time } = JSON.parse(savedAttendance);
-            setAttendanceStatus(status);
-            if (status === 'Clocked In') {
-              setClockInTime(time);
+    if (!user) return;
+    
+    const fetchLatestAttendance = async () => {
+        const q = query(
+            collection(db, "attendance"),
+            where("userId", "==", user.id),
+            orderBy("time", "desc"),
+            limit(1)
+        );
+
+        const querySnapshot = await getDocs(q);
+        if (!querySnapshot.empty) {
+            const latestRecord = querySnapshot.docs[0].data() as AttendanceRecord;
+            setAttendanceStatus(latestRecord.status);
+            if (latestRecord.status === 'Clocked In') {
+                setClockInTime(latestRecord.time.toMillis());
             }
-        } catch (e) {
-            console.error("Failed to parse attendance", e);
-            localStorage.removeItem(`geoclock_attendance_${user.id}`);
         }
+        setIsLoading(false);
     }
-    setIsLoading(false);
+    
+    fetchLatestAttendance();
   }, [user]);
 
 
