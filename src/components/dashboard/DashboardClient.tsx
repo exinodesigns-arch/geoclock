@@ -102,14 +102,16 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     const fetchLatestAttendance = async () => {
         const q = query(
             collection(db, "attendance"),
-            where("userId", "==", user.id),
-            orderBy("time", "desc"),
-            limit(1)
+            where("userId", "==", user.id)
         );
 
         const querySnapshot = await getDocs(q);
         if (!querySnapshot.empty) {
-            const latestRecord = querySnapshot.docs[0].data() as AttendanceRecord;
+            const records = querySnapshot.docs.map(doc => doc.data() as AttendanceRecord);
+            // Sort on the client-side
+            records.sort((a, b) => b.time.toMillis() - a.time.toMillis());
+            const latestRecord = records[0];
+            
             setAttendanceStatus(latestRecord.status);
             if (latestRecord.status === 'Clocked In') {
                 setClockInTime(latestRecord.time.toMillis());

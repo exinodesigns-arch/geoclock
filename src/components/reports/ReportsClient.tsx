@@ -24,11 +24,12 @@ export function ReportsClient() {
     const fetchHistory = async () => {
         const q = query(
             collection(db, "attendance"),
-            where("userId", "==", user.id),
-            orderBy("time", "desc")
+            where("userId", "==", user.id)
         );
         const querySnapshot = await getDocs(q);
         const history = querySnapshot.docs.map(doc => doc.data() as Omit<AttendanceRecord, 'userId'>);
+        // Sort on the client-side
+        history.sort((a,b) => b.time.toMillis() - a.time.toMillis());
         setAttendanceHistory(history);
         setIsLoading(false);
     }
