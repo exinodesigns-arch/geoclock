@@ -32,7 +32,9 @@ export const seedUsers = async () => {
         const batch = writeBatch(db);
         initialUsers.forEach(userData => {
             const docRef = doc(usersCollection);
-            const userWithId = { ...userData, id: docRef.id };
+            
+            let userWithId: Omit<User, 'id'> & { id: string } = { ...userData, id: docRef.id };
+            
              // For labor users, ensure laborId is name and password is mobile
             if (userWithId.role === 'labor') {
                 userWithId.laborId = userWithId.name;
@@ -110,14 +112,16 @@ export const removeUser = async (userId: string): Promise<void> => {
 };
 
 export const authenticateUser = async (laborId: string, password: string): Promise<User | null> => {
-    const q = query(usersCollection, where("laborId", "==", laborId));
-    const snapshot = await getDocs(q);
+    // Fetch all users to perform a case-insensitive check
+    const snapshot = await getDocs(usersCollection);
+    const users = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
     
-    if (snapshot.empty) {
+    // Find the user with a case-insensitive match on laborId
+    const user = users.find(u => u.laborId.toLowerCase() === laborId.toLowerCase());
+
+    if (!user) {
         return null;
     }
-    
-    const user = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() } as User;
     
     if (user.password === password) {
         if (typeof window !== 'undefined') {
