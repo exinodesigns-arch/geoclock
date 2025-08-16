@@ -9,7 +9,7 @@ import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "../ui/card";
 import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
 import { ArrowLeft } from "lucide-react";
@@ -57,7 +57,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   
   const { toast } = useToast();
 
-  const handlePhotoTaken = async (photo: string) => {
+  const handlePhotoTaken = async (photo: string | null) => {
     if (!selectedWorksite) {
         toast({ variant: "destructive", title: "Error", description: "No worksite selected." });
         return;
@@ -67,12 +67,13 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     const status: AttendanceStatus = attendanceStatus === 'Clocked In' ? 'Clocked Out' : 'Clocked In';
 
     try {
-        const response = await fetch(photo);
-        const blob = await response.blob();
-
-        const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
-        const uploadResult = await uploadBytes(storageRef, blob);
-        const photoUrl = await getDownloadURL(uploadResult.ref);
+        let photoUrl: string | null = null;
+        
+        if (photo) {
+          const storageRef = ref(storage, `attendance/${user.id}/${new Date().toISOString()}.webp`);
+          const uploadResult = await uploadString(storageRef, photo, 'data_url');
+          photoUrl = await getDownloadURL(uploadResult.ref);
+        }
         
         const record = {
             userId: user.id,

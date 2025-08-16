@@ -37,6 +37,7 @@ export function CameraCard({
   const [isCameraOn, setIsCameraOn] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [isVideoReady, setIsVideoReady] = useState(false);
 
   const { toast } = useToast();
   const isClockedIn = attendanceStatus === "Clocked In";
@@ -52,11 +53,12 @@ export function CameraCard({
     }
     setIsCameraOn(false);
     setStream(null);
+    setIsVideoReady(false);
     if (videoRef.current) {
       videoRef.current.srcObject = null;
     }
   }, [stream]);
-
+  
   // Request camera permission on mount
   useEffect(() => {
     const getCameraPermission = async () => {
@@ -65,10 +67,8 @@ export function CameraCard({
         return;
       }
       try {
-        // Just request permission, don't start the stream yet
-        const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        // We got permission, so stop the tracks immediately.
-        stream.getTracks().forEach(track => track.stop());
+        const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
+        tempStream.getTracks().forEach(track => track.stop());
         setHasCameraPermission(true);
       } catch (error) {
         console.error("Camera permission error:", error);
@@ -78,28 +78,20 @@ export function CameraCard({
     getCameraPermission();
   }, []);
 
-  // Cleanup effect
   useEffect(() => {
     return () => {
-      if (stream) {
-        stopCamera();
-      }
+      stopCamera();
     };
-  }, [stream, stopCamera]);
-
-
+  }, [stopCamera]);
+  
   const startCamera = async () => {
     if (isProcessing) return;
+    stopCamera();
 
-    if (stream) {
-      stopCamera();
-    }
-    
-    // Clock In (selfie) -> user, Clock out -> environment
     const facingMode = isClockedIn ? "environment" : "user";
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: facingMode },
+        video: { facingMode },
       });
       setHasCameraPermission(true);
       setStream(newStream);
@@ -127,7 +119,6 @@ export function CameraCard({
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
       if (context) {
-        // Flip the image horizontally for front-facing camera (clock-in)
         if (isClockedIn === false) { 
           context.translate(video.videoWidth, 0);
           context.scale(-1, 1);
@@ -157,9 +148,7 @@ export function CameraCard({
           <div>
             <CardTitle>{isClockedIn ? `Clock Out from ${worksiteName}` : `Clock In at ${worksiteName}`}</CardTitle>
             <CardDescription>
-              {isClockedIn
-                ? "Use your camera to mark attendance."
-                : "A selfie is required to mark attendance."}
+              A selfie is required to mark attendance.
             </CardDescription>
           </div>
            <Badge variant={isClockedIn ? "destructive" : "default"} className={!isClockedIn ? "bg-green-600" : ""}>
@@ -181,10 +170,11 @@ export function CameraCard({
         <div className="relative aspect-video w-full overflow-hidden rounded-md border bg-muted">
           <video
             ref={videoRef}
-            className={`h-full w-full object-cover ${!isCameraOn || hasCameraPermission === false ? "hidden" : ""}`}
+            className={`h-full w-full object-cover ${!isCameraOn ? "hidden" : ""}`}
             autoPlay
             playsInline
             muted
+            onCanPlay={() => setIsVideoReady(true)}
             style={{ transform: isClockedIn === false ? 'scaleX(-1)' : 'none' }}
           />
           <canvas ref={canvasRef} className="hidden" />
@@ -192,20 +182,28 @@ export function CameraCard({
           {!isCameraOn && !isProcessing && (
              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
                 {hasCameraPermission === null && <Loader2 className="h-8 w-8 animate-spin text-primary" />}
-                {hasCameraPermission === false && (
+                {hasCameraPermission === false ? (
                     <Alert variant="destructive" className="m-4">
                         <AlertTriangle className="h-4 w-4" />
                         <AlertTitle>Camera Access Required</AlertTitle>
                         <AlertDescription>
-                        Please allow camera access in your browser settings to mark attendance.
+                          Please allow camera access in your browser settings to mark attendance.
                         </AlertDescription>
                     </Alert>
+                ) : (
+                    <Button onClick={startCamera} disabled={hasCameraPermission === false}>
+                        <Video className="mr-2 h-4 w-4" />
+                        Start Camera
+                    </Button>
                 )}
-                <Button onClick={startCamera} disabled={hasCameraPermission === false}>
-                    <Video className="mr-2 h-4 w-4" />
-                    Start Camera
-                </Button>
              </div>
+          )}
+
+          {isCameraOn && !isVideoReady && !isProcessing && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
+                  <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                  <p className="mt-2 text-sm text-muted-foreground">Initializing camera...</p>
+              </div>
           )}
 
           {isProcessing && (
@@ -218,7 +216,7 @@ export function CameraCard({
         
         <Button
           onClick={handleCapture}
-          disabled={!isCameraOn || hasCameraPermission === false || isProcessing}
+          disabled={!isCameraOn || !isVideoReady || isProcessing}
           className="w-full"
         >
           <Camera className="mr-2 h-4 w-4" />
