@@ -48,8 +48,10 @@ export function CameraCard({
   }, []);
 
   const stopCamera = useCallback(() => {
+    console.log("Stopping camera...");
     if (stream) {
       stream.getTracks().forEach((track) => track.stop());
+      console.log("All tracks stopped.");
     }
     setIsCameraOn(false);
     setStream(null);
@@ -62,7 +64,9 @@ export function CameraCard({
   // Request camera permission on mount
   useEffect(() => {
     const getCameraPermission = async () => {
+      console.log("Checking for camera permissions on component mount...");
       if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
+        console.error("Camera API not supported in this browser.");
         setHasCameraPermission(false);
         return;
       }
@@ -71,9 +75,10 @@ export function CameraCard({
         const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
         // Stop the tracks immediately, we just wanted to confirm permission
         tempStream.getTracks().forEach(track => track.stop());
+        console.log("Initial camera permission check successful.");
         setHasCameraPermission(true);
       } catch (error) {
-        console.error("Camera permission error:", error);
+        console.error("Initial camera permission check failed:", error);
         setHasCameraPermission(false);
       }
     };
@@ -88,19 +93,26 @@ export function CameraCard({
   }, [stopCamera]);
   
   const startCamera = async () => {
-    if (isProcessing) return;
+    console.log("Start Camera button clicked.");
+    if (isProcessing) {
+        console.log("Processing, camera start aborted.");
+        return;
+    }
     // ensure any existing streams are stopped
     stopCamera();
 
     const facingMode = isClockedIn ? "environment" : "user";
+    console.log(`Attempting to get camera with facingMode: ${facingMode}`);
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode },
       });
+      console.log("Camera permission granted and stream obtained:", newStream);
       setHasCameraPermission(true);
       setStream(newStream);
       if (videoRef.current) {
         videoRef.current.srcObject = newStream;
+        console.log("Stream attached to video element.");
       }
       setIsCameraOn(true);
     } catch (error) {
@@ -116,24 +128,29 @@ export function CameraCard({
 
 
   const handleCapture = () => {
+    console.log("Capture photo button clicked.");
     if (videoRef.current && canvasRef.current && isCameraOn && stream) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
+      console.log(`Canvas created with dimensions: ${canvas.width}x${canvas.height}`);
       if (context) {
         // Flip the image horizontally for selfie mode
         if (isClockedIn === false) { 
+          console.log("Applying selfie mirror effect to canvas.");
           context.translate(video.videoWidth, 0);
           context.scale(-1, 1);
         }
         context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
         const imageDataUrl = canvas.toDataURL("image/webp");
+        console.log("Photo captured as data URL.");
         onPhotoTaken(imageDataUrl);
         stopCamera();
       }
     } else {
+        console.error("Cannot capture: camera not ready or stream not available.");
         toast({
             variant: "destructive",
             title: "Camera Not Ready",
@@ -179,7 +196,10 @@ export function CameraCard({
             autoPlay
             playsInline
             muted
-            onCanPlay={() => setIsVideoReady(true)}
+            onCanPlay={() => {
+                console.log("Video element is ready to play.");
+                setIsVideoReady(true)
+            }}
             // Apply mirroring for selfie mode
             style={{ transform: isClockedIn === false ? 'scaleX(-1)' : 'none' }}
           />
