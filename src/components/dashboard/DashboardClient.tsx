@@ -13,14 +13,8 @@ import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
 import { ArrowLeft, IndianRupee } from "lucide-react";
+import { getWorksites, type Worksite } from "@/lib/worksites";
 
-
-type Worksite = {
-  name: string;
-  latitude: number;
-  longitude: number;
-  radius: number; // in meters
-};
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
 
@@ -36,15 +30,9 @@ type DashboardClientProps = {
     user: User;
 }
 
-const PRELOADED_WORKSITES: Worksite[] = [
-    { name: "Main Office", latitude: 37.7749, longitude: -122.4194, radius: 100 },
-    { name: "Downtown Site", latitude: 34.0522, longitude: -118.2437, radius: 100 },
-    { name: "North Project", latitude: 40.7128, longitude: -74.0060, radius: 100 },
-];
-
-
 export default function DashboardClient({ user }: DashboardClientProps) {
   const [isLoading, setIsLoading] = useState(true);
+  const [worksites, setWorksites] = useState<Worksite[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("Clocked Out");
   const [clockInTime, setClockInTime] = useState<number | null>(null);
@@ -105,7 +93,11 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   useEffect(() => {
     if (!user) return;
     
-    const fetchLatestAttendance = async () => {
+    const fetchInitialData = async () => {
+        setIsLoading(true);
+        const fetchedWorksites = await getWorksites();
+        setWorksites(fetchedWorksites);
+
         const q = query(
             collection(db, "attendance"),
             where("userId", "==", user.id)
@@ -120,7 +112,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
             setAttendanceStatus(latestRecord.status);
             if (latestRecord.status === 'Clocked In') {
                 setClockInTime(latestRecord.time.toMillis());
-                const worksite = PRELOADED_WORKSITES.find(w => w.name === latestRecord.worksiteName);
+                const worksite = fetchedWorksites.find(w => w.name === latestRecord.worksiteName);
                 if (worksite) {
                     setSelectedWorksite(worksite);
                 }
@@ -129,7 +121,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         setIsLoading(false);
     }
     
-    fetchLatestAttendance();
+    fetchInitialData();
   }, [user]);
 
 
@@ -162,7 +154,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
 
             {!selectedWorksite ? (
               <LocationSelector 
-                worksites={PRELOADED_WORKSITES}
+                worksites={worksites}
                 onSelectWorksite={setSelectedWorksite}
                 isLoading={isLoading}
               />

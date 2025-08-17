@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { getAuthenticatedUser } from '@/lib/users';
 import { Skeleton } from '@/components/ui/skeleton';
 import { seedUsers } from '@/lib/users';
+import { seedWorksites } from '@/lib/worksites';
 
 export default function HomePage({
   searchParams,
@@ -17,6 +18,7 @@ export default function HomePage({
   useEffect(() => {
     const seed = async () => {
       await seedUsers();
+      await seedWorksites();
     }
     seed();
     

@@ -34,9 +34,10 @@ const initialUsers: Omit<User, 'id'>[] = [
     { name: 'sanidul', mobile: '9101178593', role: 'labor', wage: 1000, laborId: 'sanidul', password: '9101178593', advance: 0 },
 ];
 
-const usersCollection = collection(db, 'users');
+const getUsersCollection = () => collection(db, 'users');
 
 export const seedUsers = async () => {
+    const usersCollection = getUsersCollection();
     const q = query(usersCollection, limit(1));
     const snapshot = await getDocs(q);
     if (snapshot.empty) {
@@ -59,7 +60,7 @@ export const seedUsers = async () => {
 };
 
 export const getUsers = async (): Promise<User[]> => {
-  const snapshot = await getDocs(usersCollection);
+  const snapshot = await getDocs(getUsersCollection());
   return snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
 };
 
@@ -73,6 +74,7 @@ export const getUserById = async (userId: string): Promise<User | undefined> => 
 };
 
 export const addUser = async (user: Omit<User, 'id'>): Promise<User> => {
+    const usersCollection = getUsersCollection();
     let userData = { ...user };
     
     if (userData.role === 'labor') {
@@ -95,6 +97,7 @@ export const addUser = async (user: Omit<User, 'id'>): Promise<User> => {
 
 export const updateUser = async (userId: string, updates: Partial<Omit<User, 'id'>>): Promise<User | null> => {
     const docRef = doc(db, 'users', userId);
+    const usersCollection = getUsersCollection();
     
     const updateData = {...updates};
 
@@ -124,7 +127,7 @@ export const removeUser = async (userId: string): Promise<void> => {
 
 export const authenticateUser = async (laborId: string, password: string): Promise<User | null> => {
     // Fetch all users to perform a case-insensitive check
-    const snapshot = await getDocs(usersCollection);
+    const snapshot = await getDocs(getUsersCollection());
     const users = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as User));
     
     // Find the user with a case-insensitive match on laborId

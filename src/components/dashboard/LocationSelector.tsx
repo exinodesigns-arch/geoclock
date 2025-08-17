@@ -10,13 +10,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-
-type Worksite = {
-  name: string;
-  latitude: number;
-  longitude: number;
-  radius: number;
-};
+import type { Worksite } from "@/lib/worksites";
 
 type LocationSelectorProps = {
   worksites: Worksite[];
@@ -59,6 +53,11 @@ export function LocationSelector({
                 ))}
             </SelectContent>
         </Select>
+        {worksites.length === 0 && !isLoading && (
+            <p className="text-sm text-muted-foreground text-center">
+                No projects have been set up. An admin or site engineer must add projects.
+            </p>
+        )}
       </CardContent>
     </Card>
   );
