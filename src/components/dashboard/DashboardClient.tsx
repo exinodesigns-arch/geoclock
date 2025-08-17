@@ -12,7 +12,7 @@ import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp }
 import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, IndianRupee } from "lucide-react";
 
 
 type Worksite = {
@@ -147,6 +147,19 @@ export default function DashboardClient({ user }: DashboardClientProps) {
       <div className="space-y-6">
         {(user?.role === "labor" || user?.role === "admin") ? (
           <>
+            {(user.role === "labor" && user.advance && user.advance > 0) && (
+              <Card>
+                  <CardHeader className="flex flex-row items-center justify-between pb-2">
+                      <CardTitle className="text-sm font-medium">Advance Pending</CardTitle>
+                      <IndianRupee className="h-4 w-4 text-muted-foreground" />
+                  </CardHeader>
+                  <CardContent>
+                      <div className="text-2xl font-bold">₹{user.advance.toFixed(2)}</div>
+                      <p className="text-xs text-muted-foreground">This amount will be deducted from your next payment.</p>
+                  </CardContent>
+              </Card>
+            )}
+
             {!selectedWorksite ? (
               <LocationSelector 
                 worksites={PRELOADED_WORKSITES}

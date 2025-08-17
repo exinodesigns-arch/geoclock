@@ -54,6 +54,7 @@ const userFormSchema = z.object({
   password: z.string().optional(),
   role: z.enum(["admin", "site-engineer", "labor"]),
   wage: z.coerce.number().min(0, "Wage must be a positive number").optional(),
+  advance: z.coerce.number().min(0, "Advance must be a positive number").optional(),
 });
 
 type UserFormData = z.infer<typeof userFormSchema>;
@@ -65,6 +66,7 @@ export function AttendanceManagerClient() {
   const [isLoading, setIsLoading] = useState(true);
   const [reportData, setReportData] = useState<LaborReport[]>([]);
   const [wages, setWages] = useState<Record<string, string>>({});
+  const [advances, setAdvances] = useState<Record<string, string>>({});
   
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
@@ -86,12 +88,15 @@ export function AttendanceManagerClient() {
         setUsers(allUsers);
         
         const initialWages: Record<string, string> = {};
+        const initialAdvances: Record<string, string> = {};
         allUsers.forEach(u => {
-          if (u.role === 'labor' && u.wage) {
-            initialWages[u.id] = String(u.wage);
+          if (u.role === 'labor') {
+            if(u.wage) initialWages[u.id] = String(u.wage);
+            if(u.advance) initialAdvances[u.id] = String(u.advance);
           }
         });
         setWages(initialWages);
+        setAdvances(initialAdvances);
 
         const recordsSnapshot = await getDocs(collection(db, "attendance"));
         const records = recordsSnapshot.docs.map(doc => doc.data() as AttendanceRecord);
@@ -133,13 +138,14 @@ export function AttendanceManagerClient() {
       const weeklyDays = calculateDaysWorked(weeklyRecords);
       const monthlyDays = calculateDaysWorked(monthlyRecords);
       const wage = user.wage || 0;
+      const advance = user.advance || 0;
 
       return {
         user,
         weeklyDays,
         monthlyDays,
-        weeklyPay: weeklyDays * wage,
-        monthlyPay: monthlyDays * wage,
+        weeklyPay: weeklyDays * wage - advance,
+        monthlyPay: monthlyDays * wage - advance,
       };
     });
 
@@ -148,6 +154,10 @@ export function AttendanceManagerClient() {
   
   const handleWageChange = (userId: string, value: string) => {
     setWages(prev => ({...prev, [userId]: value}));
+  };
+
+  const handleAdvanceChange = (userId: string, value: string) => {
+    setAdvances(prev => ({...prev, [userId]: value}));
   };
   
   const handleUpdateWage = async (userId: string) => {
@@ -161,6 +171,17 @@ export function AttendanceManagerClient() {
     toast({ title: "Wage Updated", description: `Daily wage for the user has been updated.` });
   };
 
+  const handleUpdateAdvance = async (userId: string) => {
+    const newAdvance = parseFloat(advances[userId]);
+    if (isNaN(newAdvance) || newAdvance < 0) {
+      toast({ variant: "destructive", title: "Invalid Advance", description: "Please enter a valid positive number for the advance." });
+      return;
+    }
+    await updateUser(userId, { advance: newAdvance });
+    setUsers(await getUsers());
+    toast({ title: "Advance Updated", description: `Advance amount for the user has been updated.` });
+  };
+
   const form = useForm<UserFormData>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
@@ -170,6 +191,7 @@ export function AttendanceManagerClient() {
       password: "",
       role: "labor",
       wage: 0,
+      advance: 0,
     }
   });
   
@@ -191,6 +213,7 @@ export function AttendanceManagerClient() {
       password: "",
       role: "labor",
       wage: 0,
+      advance: 0,
     });
     setIsFormOpen(true);
   };
@@ -204,6 +227,7 @@ export function AttendanceManagerClient() {
       password: "",
       role: user.role,
       wage: user.wage || 0,
+      advance: user.advance || 0,
     });
     setIsFormOpen(true);
   };
@@ -267,6 +291,7 @@ export function AttendanceManagerClient() {
                   <TableRow>
                     <TableHead>Labor</TableHead>
                     <TableHead>Daily Wage</TableHead>
+                    <TableHead>Advance Amount</TableHead>
                     <TableHead>Weekly Days</TableHead>
                     <TableHead>Weekly Pay</TableHead>
                     <TableHead>Monthly Days</TableHead>
@@ -292,6 +317,18 @@ export function AttendanceManagerClient() {
                             <Button size="sm" onClick={() => handleUpdateWage(user.id)}>Update</Button>
                         </div>
                       </TableCell>
+                      <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              type="number"
+                              value={advances[user.id] || ''}
+                              onChange={(e) => handleAdvanceChange(user.id, e.target.value)}
+                              className="w-24 h-8"
+                              placeholder="e.g. 500"
+                            />
+                            <Button size="sm" onClick={() => handleUpdateAdvance(user.id)}>Update</Button>
+                          </div>
+                      </TableCell>
                       <TableCell>{weeklyDays}</TableCell>
                       <TableCell>${weeklyPay.toFixed(2)}</TableCell>
                       <TableCell>{monthlyDays}</TableCell>
@@ -299,7 +336,7 @@ export function AttendanceManagerClient() {
                     </TableRow>
                   )) : (
                     <TableRow>
-                        <TableCell colSpan={6} className="h-24 text-center">
+                        <TableCell colSpan={7} className="h-24 text-center">
                         No labor users found. Add them in the 'User Management' tab.
                         </TableCell>
                     </TableRow>
@@ -325,6 +362,7 @@ export function AttendanceManagerClient() {
                         <TableHead>User Details</TableHead>
                         <TableHead>Role</TableHead>
                         <TableHead>Daily Wage</TableHead>
+                        <TableHead>Advance</TableHead>
                         <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
                     </TableHeader>
@@ -337,6 +375,7 @@ export function AttendanceManagerClient() {
                             </TableCell>
                             <TableCell><Badge variant="outline">{user.role}</Badge></TableCell>
                             <TableCell>{user.role === 'labor' && user.wage ? `$${user.wage.toFixed(2)}` : 'N/A'}</TableCell>
+                            <TableCell>{user.role === 'labor' && user.advance ? `$${user.advance.toFixed(2)}` : 'N/A'}</TableCell>
                             <TableCell className="text-right">
                             <Button
                                 variant="ghost"
@@ -356,7 +395,7 @@ export function AttendanceManagerClient() {
                         </TableRow>
                         )) : (
                         <TableRow>
-                            <TableCell colSpan={4} className="text-center h-24">No labor users found.</TableCell>
+                            <TableCell colSpan={5} className="text-center h-24">No labor users found.</TableCell>
                         </TableRow>
                         )}
                     </TableBody>
@@ -446,6 +485,7 @@ export function AttendanceManagerClient() {
                 )} />
               )}
               {roleValue === 'labor' && (
+                <>
                 <FormField control={form.control} name="wage" render={({ field }) => (
                   <FormItem>
                     <FormLabel>Daily Wage</FormLabel>
@@ -453,6 +493,14 @@ export function AttendanceManagerClient() {
                     <FormMessage />
                   </FormItem>
                 )} />
+                <FormField control={form.control} name="advance" render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Advance Amount</FormLabel>
+                    <FormControl><Input type="number" placeholder="e.g. 500" {...field} onChange={e => field.onChange(e.target.value === '' ? undefined : e.target.valueAsNumber)} value={field.value ?? ''} /></FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )} />
+                </>
               )}
               <div className="flex justify-end pt-4">
                 <Button type="submit">{editingUser ? 'Update User' : 'Add User'}</Button>

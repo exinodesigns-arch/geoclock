@@ -14,13 +14,24 @@ export type User = {
   role: UserRole;
   name: string;
   wage?: number; // Daily wage
+  advance?: number;
 };
 
 const initialUsers: Omit<User, 'id'>[] = [
     { laborId: 'admin', mobile: '1234567890', password: 'password', role: 'admin', name: 'Admin User' },
     { laborId: 'engineer', mobile: '1234567891', password: 'password', role: 'site-engineer', name: 'Site Engineer'},
-    { laborId: 'User One', mobile: '1234567890', name: 'User One', role: 'labor', wage: 1050, password: '1234567890' },
-    { laborId: 'User Two', mobile: '0987654321', name: 'User Two', role: 'labor', wage: 700, password: '0987654321' },
+    { name: 'murshid', mobile: '6362019645', role: 'labor', wage: 1050, laborId: 'murshid', password: '6362019645', advance: 0 },
+    { name: 'Mohabul', mobile: '6901083480', role: 'labor', wage: 700, laborId: 'Mohabul', password: '6901083480', advance: 0 },
+    { name: 'Sahidul', mobile: '7432993793', role: 'labor', wage: 700, laborId: 'Sahidul', password: '7432993793', advance: 0 },
+    { name: 'rasidul', mobile: '7892120922', role: 'labor', wage: 700, laborId: 'rasidul', password: '7892120922', advance: 0 },
+    { name: 'sahalam', mobile: '8474029239', role: 'labor', wage: 700, laborId: 'sahalam', password: '8474029239', advance: 0 },
+    { name: 'Bappi', mobile: '8317382118', role: 'labor', wage: 1200, laborId: 'Bappi', password: '8317382118', advance: 0 },
+    { name: 'Rubbel', mobile: '7047980093', role: 'labor', wage: 700, laborId: 'Rubbel', password: '7047980093', advance: 0 },
+    { name: 'Muzammil', mobile: '7364817561', role: 'labor', wage: 700, laborId: 'Muzammil', password: '7364817561', advance: 0 },
+    { name: 'rajibul', mobile: '8348578319', role: 'labor', wage: 700, laborId: 'rajibul', password: '8348578319', advance: 0 },
+    { name: 'mohibul resort', mobile: '9864407391', role: 'labor', wage: 1000, laborId: 'mohibul resort', password: '9864407391', advance: 0 },
+    { name: 'Hapijul', mobile: '8011459188', role: 'labor', wage: 700, laborId: 'Hapijul', password: '8011459188', advance: 0 },
+    { name: 'sanidul', mobile: '9101178593', role: 'labor', wage: 1000, laborId: 'sanidul', password: '9101178593', advance: 0 },
 ];
 
 const usersCollection = collection(db, 'users');

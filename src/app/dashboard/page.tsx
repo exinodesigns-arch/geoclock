@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 export default function DashboardPage({
   searchParams,
 }: {
-  searchParams: { [key: string]: string | string[] | undefined };
+  searchParams: { [key:string]: string | string[] | undefined };
 }) {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
