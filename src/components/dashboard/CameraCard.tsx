@@ -34,7 +34,6 @@ export function CameraCard({
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const [isCameraOn, setIsCameraOn] = useState(false);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isVideoReady, setIsVideoReady] = useState(false);
@@ -49,20 +48,16 @@ export function CameraCard({
   }, []);
 
   const stopCamera = useCallback(() => {
-    console.log("Stopping camera...");
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-      console.log("All tracks stopped.");
-    }
-    setIsCameraOn(false);
-    setStream(null);
-    setIsVideoReady(false);
-    if (videoRef.current) {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const currentStream = videoRef.current.srcObject as MediaStream;
+      currentStream.getTracks().forEach((track) => track.stop());
       videoRef.current.srcObject = null;
     }
-  }, [stream]);
+    setStream(null);
+    setIsVideoReady(false);
+  }, []);
 
-  // Cleanup effect
+  // Effect to clean up the camera stream when the component unmounts
   useEffect(() => {
     return () => {
       stopCamera();
@@ -70,40 +65,33 @@ export function CameraCard({
   }, [stopCamera]);
   
   const startCamera = async () => {
-    console.log("Start Camera button clicked.");
     if (isProcessing || isStartingCamera) {
-        console.log("Processing or camera starting, aborting.");
         return;
     }
     setIsStartingCamera(true);
 
     if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
-        console.error("Camera API not supported in this browser.");
         setHasCameraPermission(false);
         toast({ variant: "destructive", title: "Unsupported Browser", description: "Camera features are not available on this device."});
         setIsStartingCamera(false);
         return;
     }
 
-    // ensure any existing streams are stopped
+    // Ensure any existing streams are stopped before starting a new one
     if(stream) {
       stopCamera();
     }
 
     const facingMode = isClockedIn ? "environment" : "user";
-    console.log(`Attempting to get camera with facingMode: ${facingMode}`);
     try {
       const newStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode },
       });
-      console.log("Camera permission granted and stream obtained:", newStream);
       setHasCameraPermission(true);
       setStream(newStream);
       if (videoRef.current) {
         videoRef.current.srcObject = newStream;
-        console.log("Stream attached to video element.");
       }
-      setIsCameraOn(true);
     } catch (error) {
       console.error("Camera start error:", error);
       setHasCameraPermission(false);
@@ -119,29 +107,24 @@ export function CameraCard({
 
 
   const handleCapture = () => {
-    console.log("Capture photo button clicked.");
-    if (videoRef.current && canvasRef.current && isCameraOn && stream) {
+    if (videoRef.current && canvasRef.current && stream) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const context = canvas.getContext("2d");
-      console.log(`Canvas created with dimensions: ${canvas.width}x${canvas.height}`);
       if (context) {
         // Flip the image horizontally for selfie mode
         if (isClockedIn === false) { 
-          console.log("Applying selfie mirror effect to canvas.");
           context.translate(video.videoWidth, 0);
           context.scale(-1, 1);
         }
         context.drawImage(video, 0, 0, video.videoWidth, video.videoHeight);
         const imageDataUrl = canvas.toDataURL("image/webp");
-        console.log("Photo captured as data URL.");
         onPhotoTaken(imageDataUrl);
         stopCamera();
       }
     } else {
-        console.error("Cannot capture: camera not ready or stream not available.");
         toast({
             variant: "destructive",
             title: "Camera Not Ready",
@@ -183,20 +166,17 @@ export function CameraCard({
         <div className="relative aspect-video w-full overflow-hidden rounded-md border bg-muted">
           <video
             ref={videoRef}
-            className={`h-full w-full object-cover ${!isCameraOn ? "hidden" : ""}`}
+            className={`h-full w-full object-cover ${!stream ? "hidden" : ""}`}
             autoPlay
             playsInline
             muted
-            onCanPlay={() => {
-                console.log("Video element is ready to play.");
-                setIsVideoReady(true)
-            }}
+            onCanPlay={() => setIsVideoReady(true)}
             // Apply mirroring for selfie mode
             style={{ transform: isClockedIn === false ? 'scaleX(-1)' : 'none' }}
           />
           <canvas ref={canvasRef} className="hidden" />
           
-          {!isCameraOn && !isProcessing && !isStartingCamera && (
+          {!stream && !isProcessing && !isStartingCamera && (
              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
                 {hasCameraPermission === false ? (
                     <Alert variant="destructive" className="m-4">
@@ -215,7 +195,7 @@ export function CameraCard({
              </div>
           )}
 
-          {(isStartingCamera || (isCameraOn && !isVideoReady)) && !isProcessing && (
+          {(isStartingCamera || (stream && !isVideoReady)) && !isProcessing && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   <p className="mt-2 text-sm text-muted-foreground">Initializing camera...</p>
@@ -232,7 +212,7 @@ export function CameraCard({
         
         <Button
           onClick={handleCapture}
-          disabled={!isCameraOn || !isVideoReady || isProcessing || isStartingCamera}
+          disabled={!stream || !isVideoReady || isProcessing || isStartingCamera}
           className="w-full"
         >
           <Camera className="mr-2 h-4 w-4" />
