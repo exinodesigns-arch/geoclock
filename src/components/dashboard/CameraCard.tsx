@@ -38,6 +38,7 @@ export function CameraCard({
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isVideoReady, setIsVideoReady] = useState(false);
+  const [isStartingCamera, setIsStartingCamera] = useState(false);
 
   const { toast } = useToast();
   const isClockedIn = attendanceStatus === "Clocked In";
@@ -60,30 +61,6 @@ export function CameraCard({
       videoRef.current.srcObject = null;
     }
   }, [stream]);
-  
-  // Request camera permission on mount
-  useEffect(() => {
-    const getCameraPermission = async () => {
-      console.log("Checking for camera permissions on component mount...");
-      if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
-        console.error("Camera API not supported in this browser.");
-        setHasCameraPermission(false);
-        return;
-      }
-      try {
-        // Just request, don't use the stream yet
-        const tempStream = await navigator.mediaDevices.getUserMedia({ video: true });
-        // Stop the tracks immediately, we just wanted to confirm permission
-        tempStream.getTracks().forEach(track => track.stop());
-        console.log("Initial camera permission check successful.");
-        setHasCameraPermission(true);
-      } catch (error) {
-        console.error("Initial camera permission check failed:", error);
-        setHasCameraPermission(false);
-      }
-    };
-    getCameraPermission();
-  }, []);
 
   // Cleanup effect
   useEffect(() => {
@@ -94,12 +71,24 @@ export function CameraCard({
   
   const startCamera = async () => {
     console.log("Start Camera button clicked.");
-    if (isProcessing) {
-        console.log("Processing, camera start aborted.");
+    if (isProcessing || isStartingCamera) {
+        console.log("Processing or camera starting, aborting.");
         return;
     }
+    setIsStartingCamera(true);
+
+    if (!("mediaDevices" in navigator && "getUserMedia" in navigator.mediaDevices)) {
+        console.error("Camera API not supported in this browser.");
+        setHasCameraPermission(false);
+        toast({ variant: "destructive", title: "Unsupported Browser", description: "Camera features are not available on this device."});
+        setIsStartingCamera(false);
+        return;
+    }
+
     // ensure any existing streams are stopped
-    stopCamera();
+    if(stream) {
+      stopCamera();
+    }
 
     const facingMode = isClockedIn ? "environment" : "user";
     console.log(`Attempting to get camera with facingMode: ${facingMode}`);
@@ -123,6 +112,8 @@ export function CameraCard({
         title: "Camera Access Denied",
         description: `Please enable camera permissions to use the camera.`,
       });
+    } finally {
+        setIsStartingCamera(false);
     }
   };
 
@@ -205,19 +196,18 @@ export function CameraCard({
           />
           <canvas ref={canvasRef} className="hidden" />
           
-          {!isCameraOn && !isProcessing && (
+          {!isCameraOn && !isProcessing && !isStartingCamera && (
              <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
-                {hasCameraPermission === null && <Loader2 className="h-8 w-8 animate-spin text-primary" />}
                 {hasCameraPermission === false ? (
                     <Alert variant="destructive" className="m-4">
                         <AlertTriangle className="h-4 w-4" />
-                        <AlertTitle>Camera Access Required</AlertTitle>
+                        <AlertTitle>Camera Access Denied</AlertTitle>
                         <AlertDescription>
                           Please allow camera access in your browser settings to mark attendance.
                         </AlertDescription>
                     </Alert>
                 ) : (
-                    <Button onClick={startCamera} disabled={hasCameraPermission === false}>
+                    <Button onClick={startCamera}>
                         <Video className="mr-2 h-4 w-4" />
                         Start Camera
                     </Button>
@@ -225,7 +215,7 @@ export function CameraCard({
              </div>
           )}
 
-          {isCameraOn && !isVideoReady && !isProcessing && (
+          {(isStartingCamera || (isCameraOn && !isVideoReady)) && !isProcessing && (
               <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
                   <Loader2 className="h-8 w-8 animate-spin text-primary" />
                   <p className="mt-2 text-sm text-muted-foreground">Initializing camera...</p>
@@ -242,7 +232,7 @@ export function CameraCard({
         
         <Button
           onClick={handleCapture}
-          disabled={!isCameraOn || !isVideoReady || isProcessing}
+          disabled={!isCameraOn || !isVideoReady || isProcessing || isStartingCamera}
           className="w-full"
         >
           <Camera className="mr-2 h-4 w-4" />
