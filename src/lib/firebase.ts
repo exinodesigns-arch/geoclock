@@ -8,13 +8,15 @@ import { getAuth } from 'firebase/auth';
 
 
 const firebaseConfig = {
-  apiKey: "YOUR_API_KEY",
-  authDomain: "geoclock-hv24l.firebaseapp.com",
-  projectId: "geoclock-hv24l",
-  storageBucket: "geoclock-hv24l.appspot.com",
-  messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-  appId: "YOUR_APP_ID"
+  "projectId": "geoclock-hv24l",
+  "appId": "1:637907156041:web:e083b40f3adcb76ee4d398",
+  "storageBucket": "geoclock-hv24l.firebasestorage.app",
+  "apiKey": "AIzaSyBLuUZp8H2XnFtJnvCHW9YTiOSTWBaqErA",
+  "authDomain": "geoclock-hv24l.firebaseapp.com",
+  "measurementId": "",
+  "messagingSenderId": "637907156041"
 };
+
 
 // Initialize Firebase
 const app = !getApps().length ? initializeApp(firebaseConfig) : getApp();
