@@ -3,7 +3,7 @@
 
 import { Logo } from "@/components/icons/Logo";
 import { Button } from "@/components/ui/button";
-import { FileText, LogOut, UserCog, Briefcase, Camera } from "lucide-react";
+import { FileText, LogOut, UserCog, Briefcase, Camera, ListChecks } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DashboardClient from "@/components/dashboard/DashboardClient";
@@ -96,7 +96,7 @@ export default function DashboardPage({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {user.role === 'admin' && (
               <Button asChild variant="outline" size="sm">
                 <Link href="/admin">
@@ -112,6 +112,12 @@ export default function DashboardPage({
                         <Briefcase className="mr-2 h-4 w-4" />
                         Manager
                     </Link>
+                </Button>
+                 <Button asChild variant="outline" size="sm">
+                  <Link href="/detailed-logs">
+                    <ListChecks className="mr-2 h-4 w-4" />
+                    Detailed Logs
+                  </Link>
                 </Button>
                 <Button asChild variant="outline" size="sm">
                   <Link href="/gallery">

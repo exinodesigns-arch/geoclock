@@ -23,14 +23,13 @@ import {
 } from "date-fns";
 import { Badge } from "../ui/badge";
 import { Skeleton } from "../ui/skeleton";
-import Image from "next/image";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Trash2, Edit, LogIn, LogOut } from "lucide-react";
+import { Trash2, Edit } from "lucide-react";
 
 type AttendanceRecord = {
     userId: string;
@@ -46,7 +45,6 @@ type LaborReport = {
   monthlyDays: number;
   weeklyPay: number;
   monthlyPay: number;
-  detailedRecords: AttendanceRecord[];
 };
 
 const userFormSchema = z.object({
@@ -142,7 +140,6 @@ export function AttendanceManagerClient() {
         monthlyDays,
         weeklyPay: weeklyDays * wage,
         monthlyPay: monthlyDays * wage,
-        detailedRecords: userRecords
       };
     });
 
@@ -259,9 +256,8 @@ export function AttendanceManagerClient() {
       </CardHeader>
       <CardContent>
         <Tabs defaultValue="summary">
-          <TabsList className="grid w-full grid-cols-3">
+          <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="summary">Reports Summary</TabsTrigger>
-            <TabsTrigger value="details">Detailed Logs</TabsTrigger>
             <TabsTrigger value="users">User Management</TabsTrigger>
           </TabsList>
           <TabsContent value="summary" className="mt-4">
@@ -311,62 +307,6 @@ export function AttendanceManagerClient() {
                 </TableBody>
               </Table>
             </div>
-          </TabsContent>
-          <TabsContent value="details" className="mt-4">
-            {reportData.length > 0 ? reportData.map(({ user, detailedRecords }) => (
-                <Card key={user.id} className="mb-4">
-                    <CardHeader>
-                        <CardTitle>{user.name}'s Log</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {detailedRecords.length > 0 ? (
-                             <div className="rounded-md border">
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Event</TableHead>
-                                            <TableHead>Date & Time</TableHead>
-                                            <TableHead>Photo</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {detailedRecords.sort((a,b) => b.time.toMillis() - a.time.toMillis()).map((rec, idx) => (
-                                            <TableRow key={idx}>
-                                                <TableCell>
-                                                    <Badge
-                                                      variant={rec.status === 'Clocked In' ? 'default' : 'destructive'}
-                                                      className={rec.status === 'Clocked In' ? 'bg-green-600 hover:bg-green-600/90' : ''}
-                                                    >
-                                                      {rec.status === 'Clocked In' ? <LogIn className="mr-2 h-4 w-4"/> : <LogOut className="mr-2 h-4 w-4"/>}
-                                                      {rec.status}
-                                                    </Badge>
-                                                </TableCell>
-                                                <TableCell>{format(rec.time.toDate(), "PPP p")}</TableCell>
-                                                <TableCell>
-                                                {rec.photo ? (
-                                                    <Image
-                                                        src={rec.photo}
-                                                        alt={`Attendance photo`}
-                                                        width={32}
-                                                        height={32}
-                                                        className="rounded-full"
-                                                        data-ai-hint="person selfie"
-                                                    />
-                                                    ) : (
-                                                    "-"
-                                                    )}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
-                             </div>
-                        ) : <p className="text-muted-foreground text-sm">No records found for this user.</p>}
-                    </CardContent>
-                </Card>
-            )) : (
-                 <p className="text-muted-foreground text-center py-8 text-sm">No labor users to display logs for.</p>
-            )}
           </TabsContent>
           <TabsContent value="users" className="mt-4">
              <Card>
