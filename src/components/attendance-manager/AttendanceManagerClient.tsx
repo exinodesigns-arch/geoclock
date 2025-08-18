@@ -264,6 +264,10 @@ export function AttendanceManagerClient() {
         toast({ variant: "destructive", title: "User Removed", description: `${userName} has been removed.` });
     }
   };
+  
+  const usersToDisplay = currentUser?.role === 'admin' 
+    ? users 
+    : users.filter(u => u.role === 'labor');
 
   if (isLoading) {
     return <Skeleton className="h-96 w-full" />;
@@ -273,9 +277,9 @@ export function AttendanceManagerClient() {
     <>
     <Card>
       <CardHeader>
-        <CardTitle>Labor Management</CardTitle>
+        <CardTitle>Site Management</CardTitle>
         <CardDescription>
-          View attendance, manage wages, and administer labor users.
+          View reports, manage wages, and administer users.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -349,8 +353,8 @@ export function AttendanceManagerClient() {
              <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                 <div>
-                    <CardTitle>Labor Users</CardTitle>
-                    <CardDescription>Add, edit, or remove labor users.</CardDescription>
+                    <CardTitle>System Users</CardTitle>
+                    <CardDescription>Add, edit, or remove users.</CardDescription>
                 </div>
                 <Button onClick={openAddDialog}>Add User</Button>
                 </CardHeader>
@@ -367,7 +371,7 @@ export function AttendanceManagerClient() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {users.filter(u => u.role === 'labor').length > 0 ? users.filter(u => u.role === 'labor').map((user) => (
+                        {usersToDisplay.length > 0 ? usersToDisplay.map((user) => (
                         <TableRow key={user.id}>
                             <TableCell>
                             <div className="font-medium">{user.name}</div>
@@ -395,7 +399,7 @@ export function AttendanceManagerClient() {
                         </TableRow>
                         )) : (
                         <TableRow>
-                            <TableCell colSpan={5} className="text-center h-24">No labor users found.</TableCell>
+                            <TableCell colSpan={5} className="text-center h-24">No users found.</TableCell>
                         </TableRow>
                         )}
                     </TableBody>
@@ -459,7 +463,7 @@ export function AttendanceManagerClient() {
                         onValueChange={field.onChange} 
                         value={field.value} 
                         defaultValue="labor"
-                        disabled={currentUser?.role !== 'admin'}
+                        disabled={currentUser?.role !== 'admin' && editingUser?.role !== 'labor'}
                     >
                     <FormControl><SelectTrigger><SelectValue placeholder="Select a role" /></SelectTrigger></FormControl>
                     <SelectContent>

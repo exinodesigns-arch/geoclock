@@ -34,7 +34,7 @@ export default function DashboardPage({
             setUser(latestUser);
         } else {
              // If user is not in DB, clear local session and redirect
-            localStorage.removeItem("geoclock_user");
+            localStorage.removeItem("arkey_infraa_user");
             router.push('/login');
             return;
         }
@@ -46,7 +46,7 @@ export default function DashboardPage({
   }, [router]);
 
   const handleLogout = () => {
-    localStorage.removeItem("geoclock_user");
+    localStorage.removeItem("arkey_infraa_user");
     router.push("/login");
   };
   
@@ -89,7 +89,7 @@ export default function DashboardPage({
             <Logo className="h-10 w-10 text-primary" />
             <div>
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl font-headline">
-                GeoClock Dashboard
+                Arkey Infraa Dashboard
               </h1>
               <p className="text-muted-foreground">
                 Welcome back, {user.name}.
@@ -97,14 +97,6 @@ export default function DashboardPage({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {user.role === 'admin' && (
-              <Button asChild variant="outline" size="sm">
-                <Link href="/admin">
-                  <UserCog className="mr-2 h-4 w-4" />
-                  Admin
-                </Link>
-              </Button>
-            )}
             {(user.role === 'admin' || user.role === 'site-engineer') && (
               <>
                 <Button asChild variant="outline" size="sm">
@@ -129,12 +121,6 @@ export default function DashboardPage({
                   <Link href="/gallery">
                     <Camera className="mr-2 h-4 w-4" />
                     Gallery
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/admin">
-                    <FileText className="mr-2 h-4 w-4" />
-                    Reports
                   </Link>
                 </Button>
               </>
