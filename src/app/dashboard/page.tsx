@@ -3,11 +3,11 @@
 
 import { Logo } from "@/components/icons/Logo";
 import { Button } from "@/components/ui/button";
-import { FileText, LogOut, UserCog, Briefcase, Camera, ListChecks, Landmark } from "lucide-react";
+import { FileText, LogOut, Briefcase, Camera, ListChecks, Landmark } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DashboardClient from "@/components/dashboard/DashboardClient";
-import { getAuthenticatedUser, getUserById } from "@/lib/users";
+import { getAuthenticatedUser } from "@/lib/users";
 import { useEffect, useState } from "react";
 import type { User } from "@/lib/users";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,28 +25,14 @@ export default function DashboardPage({
     const authUser = getAuthenticatedUser();
     if (!authUser) {
       router.push('/login');
-      return;
+    } else {
+      setUser(authUser);
+      setIsLoading(false);
     }
-    
-    const fetchUser = async () => {
-        const latestUser = await getUserById(authUser.id);
-        if(latestUser) {
-            setUser(latestUser);
-        } else {
-             // If user is not in DB, clear local session and redirect
-            localStorage.removeItem("arkey_infraa_user");
-            router.push('/login');
-            return;
-        }
-        setIsLoading(false);
-    }
-
-    fetchUser();
-    
   }, [router]);
 
   const handleLogout = () => {
-    localStorage.removeItem("arkey_infraa_user");
+    localStorage.removeItem("geoclock_user");
     router.push("/login");
   };
   
@@ -89,7 +75,7 @@ export default function DashboardPage({
             <Logo className="h-10 w-10 text-primary" />
             <div>
               <h1 className="text-2xl font-bold tracking-tight sm:text-3xl font-headline">
-                Arkey Infraa Dashboard
+                GeoClock Dashboard
               </h1>
               <p className="text-muted-foreground">
                 Welcome back, {user.name}.
