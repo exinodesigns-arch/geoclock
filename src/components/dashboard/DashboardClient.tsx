@@ -98,23 +98,25 @@ export default function DashboardClient({ user }: DashboardClientProps) {
         const fetchedWorksites = await getWorksites();
         setWorksites(fetchedWorksites);
 
-        const q = query(
-            collection(db, "attendance"),
-            where("userId", "==", user.id)
-        );
+        if (user.role === 'labor') {
+            const q = query(
+                collection(db, "attendance"),
+                where("userId", "==", user.id)
+            );
 
-        const querySnapshot = await getDocs(q);
-        if (!querySnapshot.empty) {
-            const records = querySnapshot.docs.map(doc => doc.data() as AttendanceRecord);
-            records.sort((a, b) => b.time.toMillis() - a.time.toMillis());
-            const latestRecord = records[0];
-            
-            setAttendanceStatus(latestRecord.status);
-            if (latestRecord.status === 'Clocked In') {
-                setClockInTime(latestRecord.time.toMillis());
-                const worksite = fetchedWorksites.find(w => w.name === latestRecord.worksiteName);
-                if (worksite) {
-                    setSelectedWorksite(worksite);
+            const querySnapshot = await getDocs(q);
+            if (!querySnapshot.empty) {
+                const records = querySnapshot.docs.map(doc => doc.data() as AttendanceRecord);
+                records.sort((a, b) => b.time.toMillis() - a.time.toMillis());
+                const latestRecord = records[0];
+                
+                setAttendanceStatus(latestRecord.status);
+                if (latestRecord.status === 'Clocked In') {
+                    setClockInTime(latestRecord.time.toMillis());
+                    const worksite = fetchedWorksites.find(w => w.name === latestRecord.worksiteName);
+                    if (worksite) {
+                        setSelectedWorksite(worksite);
+                    }
                 }
             }
         }
@@ -125,7 +127,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   }, [user]);
 
 
-  if (isLoading && (user.role === 'labor' || user.role === 'admin')) {
+  if (isLoading && user.role === 'labor') {
     return (
       <div className="space-y-6">
         <Skeleton className="h-48 w-full" />
@@ -137,9 +139,9 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   return (
     <>
       <div className="space-y-6">
-        {(user?.role === "labor" || user?.role === "admin") ? (
+        {user?.role === "labor" ? (
           <>
-            {(user.role === "labor" && user.advance && user.advance > 0) && (
+            {(user.advance && user.advance > 0) && (
               <Card>
                   <CardHeader className="flex flex-row items-center justify-between pb-2">
                       <CardTitle className="text-sm font-medium">Advance Pending</CardTitle>
@@ -180,9 +182,12 @@ export default function DashboardClient({ user }: DashboardClientProps) {
           <Card>
               <CardHeader>
                   <CardTitle>Welcome, {user?.name}</CardTitle>
+                   <CardDescription>
+                        You are logged in as a {user?.role}. Use the buttons in the header to navigate and manage projects, view reports, and oversee gallery uploads.
+                    </CardDescription>
               </CardHeader>
               <CardContent>
-                  <p>Use the navigation above to manage the application.</p>
+                  <p>Select an option from the header to get started.</p>
               </CardContent>
           </Card>
         )}
