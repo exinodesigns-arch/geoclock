@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { getAuthenticatedUser, type User } from "@/lib/users";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { db, storage } from "@/lib/firebase";
-import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp, Timestamp, query, orderBy, where } from 'firebase/firestore';
+import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp, Timestamp, query, orderBy } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,23 +66,29 @@ export function ProjectGalleryClient() {
         
         const fetchInitialData = async () => {
             setIsLoading(true);
-            const [sites, items] = await Promise.all([
-                getWorksites(),
-                (async () => {
-                    const q = query(collection(db, "gallery"), orderBy("uploadedAt", "desc"));
-                    const querySnapshot = await getDocs(q);
-                    return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as GalleryItem));
-                })()
-            ]);
-            
-            setWorksites(sites);
-            setGalleryItems(items);
-            setFilteredItems(items);
-            setIsLoading(false);
+            try {
+                const [sites, items] = await Promise.all([
+                    getWorksites(),
+                    (async () => {
+                        const q = query(collection(db, "gallery"), orderBy("uploadedAt", "desc"));
+                        const querySnapshot = await getDocs(q);
+                        return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as GalleryItem));
+                    })()
+                ]);
+                
+                setWorksites(sites);
+                setGalleryItems(items);
+                setFilteredItems(items);
+            } catch (error) {
+                console.error("Failed to fetch gallery data", error);
+                toast({variant: "destructive", title: "Error", description: "Could not load gallery data."});
+            } finally {
+                setIsLoading(false);
+            }
         }
 
         fetchInitialData();
-    }, [user]);
+    }, [user, toast]);
 
     useEffect(() => {
         if (selectedProjectId === "all") {
@@ -132,7 +138,7 @@ export function ProjectGalleryClient() {
             const snapshot = await uploadBytes(storageRef, fileToUpload);
             const imageUrl = await getDownloadURL(snapshot.ref);
 
-            const newItem: Omit<GalleryItem, 'id' | 'uploadedAt'> = {
+            const newItemData: Omit<GalleryItem, 'id' | 'uploadedAt'> = {
                 imageUrl,
                 storagePath,
                 description,
@@ -140,14 +146,22 @@ export function ProjectGalleryClient() {
                 uploaderId: user.id,
                 projectId: selectedWorksite.id,
                 projectName: selectedWorksite.name,
+                // uploadedAt is added by server
             };
 
             const docRef = await addDoc(collection(db, "gallery"), {
-                ...newItem,
+                ...newItemData,
                 uploadedAt: serverTimestamp(),
             });
+
+            // To avoid re-fetching, we optimistically add to state with a client-side timestamp
+            const newItem: GalleryItem = {
+                id: docRef.id,
+                ...newItemData,
+                uploadedAt: Timestamp.now()
+            };
             
-            setGalleryItems(prev => [{ id: docRef.id, ...newItem, uploadedAt: Timestamp.now() }, ...prev]);
+            setGalleryItems(prev => [newItem, ...prev]);
             
             toast({ title: "Upload Successful", description: "Your photo has been added to the gallery." });
             setIsDialogOpen(false);
@@ -202,7 +216,7 @@ export function ProjectGalleryClient() {
                         </SelectContent>
                     </Select>
                 </div>
-                <Button onClick={() => setIsDialogOpen(true)}>
+                <Button onClick={() => setIsDialogOpen(true)} disabled={worksites.length === 0}>
                     <Upload className="mr-2 h-4 w-4" />
                     Upload Photo
                 </Button>
@@ -218,6 +232,9 @@ export function ProjectGalleryClient() {
                 <div className="mt-6 flex flex-col items-center justify-center text-center py-16 border rounded-lg bg-card text-card-foreground">
                     <CardTitle>The Gallery is Empty</CardTitle>
                     <p className="text-muted-foreground mt-2">{selectedProjectId === "all" ? "Be the first to upload a photo!" : "No photos found for this project."}</p>
+                    {worksites.length === 0 && (
+                         <p className="text-muted-foreground mt-1">You must add a project before you can upload photos.</p>
+                    )}
                 </div>
             ) : (
                 <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
@@ -276,11 +293,11 @@ export function ProjectGalleryClient() {
                     <DialogHeader>
                         <DialogTitle>Upload a New Photo</DialogTitle>
                         <DialogDescription>
-                            Select an image file and add a description. The photo will be visible to all site managers.
+                            Select a project and an image file, then add a description. The photo will be visible to all site managers.
                         </DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 py-4">
-                        <Select onValueChange={setUploadProjectId} disabled={isUploading || worksites.length === 0}>
+                        <Select onValueChange={setUploadProjectId} value={uploadProjectId} disabled={isUploading || worksites.length === 0}>
                             <SelectTrigger>
                                 <SelectValue placeholder="Select a project for the photo" />
                             </SelectTrigger>
@@ -293,7 +310,7 @@ export function ProjectGalleryClient() {
                             </SelectContent>
                         </Select>
 
-                         <Button variant="outline" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                         <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                             {fileToUpload ? `Selected: ${fileToUpload.name}` : "Choose Image"}
                         </Button>
                         <Input
@@ -322,5 +339,4 @@ export function ProjectGalleryClient() {
             </Dialog>
         </>
     )
-
-    
+}
