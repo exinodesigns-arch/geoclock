@@ -490,7 +490,7 @@ function PaymentReportsTab({ allUsers }: { allUsers: User[] }) {
                                        <TableCell>{otHours}</TableCell>
                                        <TableCell>₹{otPay.toFixed(2)}</TableCell>
                                        <TableCell>₹{grossPay.toFixed(2)}</TableCell>
-                                       <TableCell className="text-red-600">₹{advance.toFixed(2)}</TableCell>
+                                       <TableCell className="text-red-600">-₹{advance.toFixed(2)}</TableCell>
                                        <TableCell className="font-bold">₹{netPay.toFixed(2)}</TableCell>
                                    </TableRow>
                                )
