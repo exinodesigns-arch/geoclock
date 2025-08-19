@@ -4,7 +4,6 @@
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import type { User } from "@/lib/users";
-import { CameraCard } from "./CameraCard";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "../ui/card";
 import { db, storage } from "@/lib/firebase";
@@ -15,6 +14,7 @@ import { Button } from "../ui/button";
 import { ArrowLeft, IndianRupee } from "lucide-react";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { RecentActivity } from "./RecentActivity";
+import { ActionCard } from "./ActionCard";
 
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
@@ -169,13 +169,13 @@ export default function DashboardClient({ user }: DashboardClientProps) {
                         Change Project
                     </Button>
                 </div>
-                <CameraCard
+                 <ActionCard
                     attendanceStatus={attendanceStatus}
                     clockInTime={clockInTime}
-                    onPhotoTaken={handleClockInOut}
+                    onConfirm={handleClockInOut}
                     isProcessing={isProcessing}
                     worksiteName={selectedWorksite.name}
-                />
+                 />
               </>
             )}
           </>
