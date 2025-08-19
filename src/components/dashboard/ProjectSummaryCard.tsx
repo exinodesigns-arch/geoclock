@@ -12,6 +12,7 @@ import type { User } from "@/lib/users";
 import { getUsers } from "@/lib/users";
 import Image from "next/image";
 import { Power, PowerOff } from "lucide-react";
+import { Button } from "../ui/button";
 
 type AttendanceRecord = {
     userId: string;
@@ -47,9 +48,10 @@ type MonthlyAttendance = {
 type ProjectSummaryCardProps = {
     worksite: Worksite;
     selectedDate: Date;
+    onImageClick: (imageUrl: string) => void;
 };
 
-export function ProjectSummaryCard({ worksite, selectedDate }: ProjectSummaryCardProps) {
+export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: ProjectSummaryCardProps) {
     const [labor, setLabor] = useState<LaborActivity[]>([]);
     const [worklist, setWorklist] = useState<WorkListItem[]>([]);
     const [isLoading, setIsLoading] = useState(true);
@@ -127,13 +129,20 @@ export function ProjectSummaryCard({ worksite, selectedDate }: ProjectSummaryCar
                             {labor.slice(0, 3).map(l => (
                                 <div key={l.name} className="flex justify-between items-center">
                                     <div className="flex items-center gap-2">
-                                        <Image 
-                                            src={l.photo || `https://placehold.co/40x40.png`}
-                                            alt={`Photo of ${l.name}`}
-                                            width={24}
-                                            height={24}
-                                            className="rounded-full border object-cover"
-                                        />
+                                         <Button 
+                                            variant="ghost" 
+                                            className="h-auto w-auto p-0"
+                                            onClick={() => l.photo && onImageClick(l.photo)}
+                                            disabled={!l.photo}
+                                        >
+                                            <Image 
+                                                src={l.photo || `https://placehold.co/40x40.png`}
+                                                alt={`Photo of ${l.name}`}
+                                                width={24}
+                                                height={24}
+                                                className="rounded-full border object-cover"
+                                            />
+                                        </Button>
                                         <span>{l.name}</span>
                                     </div>
                                     {l.status === 'Clocked In' ? (

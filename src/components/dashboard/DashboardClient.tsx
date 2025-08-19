@@ -20,6 +20,8 @@ import { ProjectSummaryCard } from "./ProjectSummaryCard";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
+import { Dialog, DialogContent } from "../ui/dialog";
+import Image from "next/image";
 
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
@@ -44,6 +46,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   const [clockInTime, setClockInTime] = useState<number | null>(null);
   const [selectedWorksite, setSelectedWorksite] = useState<Worksite | null>(null);
   const [selectedDate, setSelectedDate] = useState<Date>(new Date());
+  const [viewingImage, setViewingImage] = useState<string | null>(null);
   
   const { toast } = useToast();
 
@@ -222,7 +225,12 @@ export default function DashboardClient({ user }: DashboardClientProps) {
               ) : worksites.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {worksites.map(site => (
-                        <ProjectSummaryCard key={site.id} worksite={site} selectedDate={selectedDate} />
+                        <ProjectSummaryCard 
+                            key={site.id} 
+                            worksite={site} 
+                            selectedDate={selectedDate} 
+                            onImageClick={setViewingImage}
+                        />
                     ))}
                   </div>
               ) : (
@@ -233,6 +241,18 @@ export default function DashboardClient({ user }: DashboardClientProps) {
            </>
         )}
       </div>
+
+       <Dialog open={!!viewingImage} onOpenChange={() => setViewingImage(null)}>
+        <DialogContent className="p-0 border-0 max-w-3xl bg-transparent shadow-none">
+            <Image 
+                src={viewingImage || "https://placehold.co/800x600.png"} 
+                alt="Enlarged attendance photo" 
+                width={800} 
+                height={600} 
+                className="w-full h-auto object-contain rounded-lg"
+            />
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
