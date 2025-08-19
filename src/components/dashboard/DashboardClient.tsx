@@ -15,12 +15,11 @@ import { ArrowLeft, IndianRupee, Calendar as CalendarIcon } from "lucide-react";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { ActionCard } from "./ActionCard";
 import { PaymentSummaryCard } from "./PaymentSummaryCard";
-import { DailyReportTabs } from "./DailyReportTabs";
 import { ProjectSummaryCard } from "./ProjectSummaryCard";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
 import { format } from "date-fns";
-import { Dialog, DialogContent } from "../ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import Image from "next/image";
 
 
@@ -244,6 +243,9 @@ export default function DashboardClient({ user }: DashboardClientProps) {
 
        <Dialog open={!!viewingImage} onOpenChange={() => setViewingImage(null)}>
         <DialogContent className="p-0 border-0 max-w-3xl bg-transparent shadow-none">
+             <DialogHeader className="sr-only">
+                <DialogTitle>Enlarged Attendance Photo</DialogTitle>
+            </DialogHeader>
             <Image 
                 src={viewingImage || "https://placehold.co/800x600.png"} 
                 alt="Enlarged attendance photo" 
