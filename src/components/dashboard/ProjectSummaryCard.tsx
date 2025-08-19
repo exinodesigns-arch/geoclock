@@ -10,8 +10,8 @@ import { collection, query, where, getDocs, Timestamp } from "firebase/firestore
 import { format, isSameDay } from "date-fns";
 import type { User } from "@/lib/users";
 import { getUsers } from "@/lib/users";
-import { Badge } from "../ui/badge";
 import Image from "next/image";
+import { Power, PowerOff } from "lucide-react";
 
 type AttendanceRecord = {
     userId: string;
@@ -136,7 +136,11 @@ export function ProjectSummaryCard({ worksite, selectedDate }: ProjectSummaryCar
                                         />
                                         <span>{l.name}</span>
                                     </div>
-                                    <Badge variant={l.status === 'Clocked In' ? 'default' : 'secondary'} className={l.status === 'Clocked In' ? "bg-green-100 text-green-800" : ""}>{l.status}</Badge>
+                                    {l.status === 'Clocked In' ? (
+                                        <Power className="h-5 w-5 text-green-600" title="On Duty" />
+                                    ) : (
+                                        <PowerOff className="h-5 w-5 text-muted-foreground" title="Off Duty" />
+                                    )}
                                 </div>
                             ))}
                             {labor.length > 3 && <p className="text-xs text-muted-foreground mt-1">+ {labor.length - 3} more</p>}
