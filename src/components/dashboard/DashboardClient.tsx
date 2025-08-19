@@ -14,6 +14,7 @@ import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
 import { ArrowLeft, IndianRupee } from "lucide-react";
 import { getWorksites, type Worksite } from "@/lib/worksites";
+import { RecentActivity } from "./RecentActivity";
 
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
@@ -179,17 +180,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
             )}
           </>
         ) : (
-          <Card>
-              <CardHeader>
-                  <CardTitle>Welcome, {user?.name}</CardTitle>
-                   <CardDescription>
-                        You are logged in as a {user?.role}. Use the buttons in the header to navigate and manage projects, view reports, and oversee gallery uploads.
-                    </CardDescription>
-              </CardHeader>
-              <CardContent>
-                  <p>Select an option from the header to get started.</p>
-              </CardContent>
-          </Card>
+            <RecentActivity />
         )}
       </div>
     </>
