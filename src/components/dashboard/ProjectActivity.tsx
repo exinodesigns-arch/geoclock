@@ -7,13 +7,12 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { LogIn, LogOut } from "lucide-react";
 import Image from "next/image";
-import { format, isSameDay, startOfDay, endOfDay } from "date-fns";
+import { format, isSameDay } from "date-fns";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import type { User } from "@/lib/users";
 import { getUsers } from "@/lib/users";
 import { Skeleton } from "../ui/skeleton";
-import type { Worksite } from "@/lib/worksites";
 
 // Types from other components
 type AttendanceRecord = {
@@ -95,7 +94,8 @@ export function ProjectActivity({ selectedProjectId, selectedDate }: ProjectActi
                         });
                     }
                 });
-
+                
+                // Sort client-side to avoid index issues
                 fullActivities.sort((a, b) => b.time.toMillis() - a.time.toMillis());
 
                 setActivities(fullActivities);

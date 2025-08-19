@@ -11,11 +11,15 @@ import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp }
 import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
-import { ArrowLeft, IndianRupee } from "lucide-react";
+import { ArrowLeft, IndianRupee, Calendar as CalendarIcon } from "lucide-react";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { ActionCard } from "./ActionCard";
 import { PaymentSummaryCard } from "./PaymentSummaryCard";
 import { DailyReportTabs } from "./DailyReportTabs";
+import { ProjectSummaryCard } from "./ProjectSummaryCard";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { format } from "date-fns";
 
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
@@ -39,6 +43,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("Clocked Out");
   const [clockInTime, setClockInTime] = useState<number | null>(null);
   const [selectedWorksite, setSelectedWorksite] = useState<Worksite | null>(null);
+  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
   
   const { toast } = useToast();
 
@@ -182,7 +187,50 @@ export default function DashboardClient({ user }: DashboardClientProps) {
             )}
           </>
         ) : (
-            <DailyReportTabs worksites={worksites} />
+           <>
+              <div className="flex flex-wrap gap-4 items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold tracking-tight">Daily Project Summaries</h2>
+                  <p className="text-muted-foreground">At-a-glance view of daily labor and work lists.</p>
+                </div>
+                <Popover>
+                    <PopoverTrigger asChild>
+                    <Button
+                        variant={"outline"}
+                        className="w-full sm:w-[280px] justify-start text-left font-normal"
+                    >
+                        <CalendarIcon className="mr-2 h-4 w-4" />
+                        {format(selectedDate, "PPP")}
+                    </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0">
+                    <Calendar
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={(day) => setSelectedDate(day || new Date())}
+                        initialFocus
+                        disabled={(date) => date > new Date() || date < new Date("2000-01-01")}
+                    />
+                    </PopoverContent>
+                </Popover>
+              </div>
+
+              {isLoading ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                      {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-64 w-full" />)}
+                  </div>
+              ) : worksites.length > 0 ? (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {worksites.map(site => (
+                        <ProjectSummaryCard key={site.id} worksite={site} selectedDate={selectedDate} />
+                    ))}
+                  </div>
+              ) : (
+                  <Card className="col-span-full flex items-center justify-center h-48">
+                    <p className="text-muted-foreground">No projects found. Please add projects in the 'Projects' page.</p>
+                  </Card>
+              )}
+           </>
         )}
       </div>
     </>

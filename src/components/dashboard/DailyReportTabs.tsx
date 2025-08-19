@@ -15,6 +15,7 @@ import { ProjectActivity } from "./ProjectActivity";
 import { db } from "@/lib/firebase";
 import { collection, getDocs } from "firebase/firestore";
 import type { User } from "@/lib/users";
+import { Skeleton } from "../ui/skeleton";
 
 type DailyWorkDetail = {
     status: 'present' | 'absent' | 'half-day';
@@ -145,11 +146,13 @@ function WorklistTab({ selectedProjectId, selectedDate }: { selectedProjectId: s
 
                 manualAttendanceSnapshot.forEach(doc => {
                     const data = doc.data() as MonthlyAttendance;
-                    const dailyDetail = data.attendance[dateStr];
-                    if (dailyDetail?.workDescription) {
-                        const userName = usersMap.get(data.userId);
-                        if(userName) {
-                             newWorklist.set(userName, dailyDetail.workDescription);
+                    if (data.attendance[dateStr]) {
+                        const dailyDetail = data.attendance[dateStr];
+                        if (dailyDetail.workDescription && dailyDetail.projectId === selectedProjectId) { // Filter by project
+                            const userName = usersMap.get(data.userId);
+                            if(userName) {
+                                newWorklist.set(userName, dailyDetail.workDescription);
+                            }
                         }
                     }
                 });
@@ -164,28 +167,30 @@ function WorklistTab({ selectedProjectId, selectedDate }: { selectedProjectId: s
         fetchWorklist();
 
     }, [selectedProjectId, selectedDate]);
+    
+    if(isLoading) {
+        return <Skeleton className="h-48 w-full" />
+    }
 
     return (
          <Card>
             <CardHeader>
                 <CardTitle>Daily Work List</CardTitle>
-                <CardDescription>Work descriptions assigned to laborers for the selected day.</CardDescription>
+                <CardDescription>Work descriptions assigned to laborers for {selectedProjectId} on {format(selectedDate, 'PPP')}.</CardDescription>
             </CardHeader>
             <CardContent>
-                 {isLoading ? <p>Loading...</p> :
-                    worklist.size > 0 ? (
-                        <ul className="space-y-2">
-                            {Array.from(worklist.entries()).map(([name, desc]) => (
-                                <li key={name} className="p-2 border rounded-md">
-                                    <p className="font-semibold">{name}</p>
-                                    <p className="text-sm text-muted-foreground">{desc}</p>
-                                </li>
-                            ))}
-                        </ul>
-                    ) : <p className="text-muted-foreground">No work descriptions found for this day.</p>
-                 }
+                {worklist.size > 0 ? (
+                    <ul className="space-y-2">
+                        {Array.from(worklist.entries()).map(([name, desc]) => (
+                            <li key={name} className="p-2 border rounded-md bg-muted/50">
+                                <p className="font-semibold">{name}</p>
+                                <p className="text-sm text-muted-foreground">{desc}</p>
+                            </li>
+                        ))}
+                    </ul>
+                ) : <p className="text-muted-foreground">No work descriptions found for this project on this day.</p>
+                }
             </CardContent>
         </Card>
     )
 }
-
