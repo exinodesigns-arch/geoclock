@@ -2,20 +2,20 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import type { Worksite } from "@/lib/worksites";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { LogIn, LogOut } from "lucide-react";
 import Image from "next/image";
-import { format } from "date-fns";
+import { format, startOfDay, endOfDay } from "date-fns";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, Timestamp, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, getDocs, Timestamp, orderBy } from 'firebase/firestore';
 import type { User } from "@/lib/users";
 import { getUsers } from "@/lib/users";
 import { Skeleton } from "../ui/skeleton";
+import type { Worksite } from "@/lib/worksites";
 
-// Types from other components - ideally these would be in a central types file
+// Types from other components
 type AttendanceRecord = {
     userId: string;
     status: "Clocked In" | "Clocked Out";
@@ -36,35 +36,50 @@ type DailyWorkDetail = {
 type ManualAttendance = { [date: string]: DailyWorkDetail; };
 type MonthlyAttendance = { userId: string; month: number; year: number; attendance: ManualAttendance; };
 
-export function ProjectActivity() {
+type ProjectActivityProps = {
+    selectedProjectId: string | null;
+    selectedDate: Date;
+}
+
+export function ProjectActivity({ selectedProjectId, selectedDate }: ProjectActivityProps) {
     const [activities, setActivities] = useState<FullActivity[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         const fetchActivities = async () => {
+            if (!selectedProjectId) {
+                setActivities([]);
+                setIsLoading(false);
+                return;
+            }
+            
             setIsLoading(true);
             try {
-                const today = new Date();
-                today.setHours(0,0,0,0);
-                const tomorrow = new Date(today);
-                tomorrow.setDate(tomorrow.getDate() + 1);
+                const dayStart = startOfDay(selectedDate);
+                const dayEnd = endOfDay(selectedDate);
 
                 const [users, attendanceSnapshot, manualAttendanceSnapshot] = await Promise.all([
                     getUsers(),
-                    getDocs(query(collection(db, "attendance"), where("time", ">=", today), where("time", "<", tomorrow), orderBy("time", "desc"))),
+                    getDocs(query(collection(db, "attendance"), 
+                        where("worksiteName", "==", selectedProjectId),
+                        where("time", ">=", dayStart),
+                        where("time", "<=", dayEnd),
+                        orderBy("time", "desc")
+                    )),
                     getDocs(collection(db, "manualAttendance"))
                 ]);
                 
                 const usersMap = new Map(users.map(u => [u.id, u]));
                 
                 const manualAttendanceMap = new Map<string, string>(); // Key: 'userId-date', Value: workDescription
+                const selectedDateStr = format(selectedDate, 'yyyy-MM-dd');
+
                 manualAttendanceSnapshot.forEach(doc => {
                     const data = doc.data() as MonthlyAttendance;
-                    Object.entries(data.attendance).forEach(([dateStr, details]) => {
-                        if (details.workDescription) {
-                            manualAttendanceMap.set(`${data.userId}-${dateStr}`, details.workDescription);
-                        }
-                    });
+                    const dailyDetail = data.attendance[selectedDateStr];
+                    if (dailyDetail?.workDescription) {
+                        manualAttendanceMap.set(data.userId, dailyDetail.workDescription);
+                    }
                 });
 
                 const fullActivities: FullActivity[] = [];
@@ -72,9 +87,7 @@ export function ProjectActivity() {
                     const record = doc.data() as AttendanceRecord;
                     const user = usersMap.get(record.userId);
                     if (user) {
-                        const dateStr = format(record.time.toDate(), 'yyyy-MM-dd');
-                        const workDescription = manualAttendanceMap.get(`${user.id}-${dateStr}`);
-                        
+                        const workDescription = manualAttendanceMap.get(user.id);
                         fullActivities.push({
                             ...record,
                             user,
@@ -91,7 +104,7 @@ export function ProjectActivity() {
         };
 
         fetchActivities();
-    }, []);
+    }, [selectedProjectId, selectedDate]);
     
     if (isLoading) {
         return <Skeleton className="h-64 w-full" />
@@ -100,8 +113,8 @@ export function ProjectActivity() {
     return (
         <Card>
             <CardHeader>
-                <CardTitle>Today's Activity</CardTitle>
-                <CardDescription>Latest clock-ins and outs for all projects.</CardDescription>
+                <CardTitle>Labor & Photos</CardTitle>
+                <CardDescription>Clock-in and out activity for the selected project and date.</CardDescription>
             </CardHeader>
             <CardContent>
                 <div className="rounded-md border">
@@ -111,8 +124,6 @@ export function ProjectActivity() {
                                 <TableHead>Laborer</TableHead>
                                 <TableHead>Event</TableHead>
                                 <TableHead>Time</TableHead>
-                                <TableHead>Project</TableHead>
-                                <TableHead>Work List</TableHead>
                                 <TableHead className="text-center">Photo</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -132,8 +143,6 @@ export function ProjectActivity() {
                                      <TableCell>
                                         {format(activity.time.toDate(), "p")}
                                     </TableCell>
-                                    <TableCell>{activity.worksiteName}</TableCell>
-                                     <TableCell className="text-xs max-w-[200px] truncate">{activity.workDescription || 'N/A'}</TableCell>
                                      <TableCell className="text-center">
                                          <Image
                                             src={activity.photo || `https://placehold.co/40x40.png`}
@@ -146,7 +155,7 @@ export function ProjectActivity() {
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="h-24 text-center">No activities found for today.</TableCell>
+                                    <TableCell colSpan={4} className="h-24 text-center">No activities found for this project on the selected date.</TableCell>
                                 </TableRow>
                             )}
                          </TableBody>

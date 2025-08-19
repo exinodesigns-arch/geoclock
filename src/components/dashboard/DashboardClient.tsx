@@ -15,7 +15,7 @@ import { ArrowLeft, IndianRupee } from "lucide-react";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { ActionCard } from "./ActionCard";
 import { PaymentSummaryCard } from "./PaymentSummaryCard";
-import { ProjectsClient } from "../projects/ProjectsClient";
+import { DailyReportTabs } from "./DailyReportTabs";
 
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
@@ -182,7 +182,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
             )}
           </>
         ) : (
-            <ProjectsClient showControls={false} />
+            <DailyReportTabs worksites={worksites} />
         )}
       </div>
     </>
