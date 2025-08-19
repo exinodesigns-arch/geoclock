@@ -21,6 +21,7 @@ type AttendanceRecord = {
 type LaborActivity = {
     name: string;
     status: "Clocked In" | "Clocked Out";
+    time: Timestamp;
 };
 
 type WorkListItem = {
