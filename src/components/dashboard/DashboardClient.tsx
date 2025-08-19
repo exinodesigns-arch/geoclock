@@ -13,9 +13,9 @@ import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
 import { ArrowLeft, IndianRupee } from "lucide-react";
 import { getWorksites, type Worksite } from "@/lib/worksites";
-import { RecentActivity } from "./RecentActivity";
 import { ActionCard } from "./ActionCard";
 import { PaymentSummaryCard } from "./PaymentSummaryCard";
+import { ProjectActivity } from "./ProjectActivity";
 
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
@@ -182,7 +182,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
             )}
           </>
         ) : (
-            <RecentActivity />
+            <ProjectActivity />
         )}
       </div>
     </>
