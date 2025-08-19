@@ -7,6 +7,10 @@ import { collection, getDocs, doc, addDoc, setDoc, deleteDoc, writeBatch, query,
 export type Worksite = {
     id: string;
     name: string;
+    location: string;
+    status: 'active' | 'completed' | 'on-hold';
+    progress: number; // percentage from 0 to 100
+    createdAt: string; // Storing as ISO string for simplicity
     latitude: number;
     longitude: number;
     radius: number; // in meters
@@ -15,9 +19,12 @@ export type Worksite = {
 const getWorksitesCollection = () => collection(db, 'worksites');
 
 const PRELOADED_WORKSITES: Omit<Worksite, 'id'>[] = [
-    { name: "Main Office", latitude: 37.7749, longitude: -122.4194, radius: 100 },
-    { name: "Downtown Site", latitude: 34.0522, longitude: -118.2437, radius: 100 },
-    { name: "North Project", latitude: 40.7128, longitude: -74.0060, radius: 100 },
+    { name: "Jaggu", location: "Kengeri", status: 'active', progress: 40, createdAt: new Date().toISOString(), latitude: 12.9198, longitude: 77.4839, radius: 100 },
+    { name: "Teppalu", location: "Kanakapura Sangam road", status: 'active', progress: 30, createdAt: new Date().toISOString(), latitude: 12.5513, longitude: 77.4431, radius: 150 },
+    { name: "Sathish Sir Commercial", location: "Kanakapura road", status: 'active', progress: 95, createdAt: new Date().toISOString(), latitude: 12.8015, longitude: 77.5330, radius: 200 },
+    { name: "Sunil Sir", location: "Kanakapura", status: 'active', progress: 35, createdAt: new Date().toISOString(), latitude: 12.5485, longitude: 77.4255, radius: 120 },
+    { name: "Niceroad", location: "Niceroad", status: 'active', progress: 70, createdAt: new Date().toISOString(), latitude: 12.8837, longitude: 77.5019, radius: 180 },
+    { name: "Swamy Sir", location: "Ullal", status: 'active', progress: 80, createdAt: new Date().toISOString(), latitude: 12.9352, longitude: 77.5042, radius: 100 },
 ];
 
 export const seedWorksites = async () => {
@@ -40,10 +47,10 @@ export const getWorksites = async (): Promise<Worksite[]> => {
     return snapshot.docs.map(doc => doc.data() as Worksite);
 };
 
-export const addWorksite = async (worksite: Omit<Worksite, 'id'>): Promise<Worksite> => {
+export const addWorksite = async (worksite: Omit<Worksite, 'id' | 'createdAt'>): Promise<Worksite> => {
     const worksitesCollection = getWorksitesCollection();
     const docRef = doc(worksitesCollection);
-    const newWorksite = { ...worksite, id: docRef.id };
+    const newWorksite = { ...worksite, id: docRef.id, createdAt: new Date().toISOString() };
     await setDoc(docRef, newWorksite);
     return newWorksite;
 };

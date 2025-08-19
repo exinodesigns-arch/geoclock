@@ -32,7 +32,7 @@ export default function ProjectsPage({
             </Link>
           </Button>
         </header>
-        <ProjectsClient showControls={true} />
+        <ProjectsClient />
       </div>
     </main>
   );

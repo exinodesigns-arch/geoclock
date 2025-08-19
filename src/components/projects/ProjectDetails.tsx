@@ -11,7 +11,7 @@ import { LogIn, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import { format, getMonth, getYear, subMonths, addMonths } from "date-fns";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import type { User } from "@/lib/users";
 import { getUsers } from "@/lib/users";
 import { Skeleton } from "../ui/skeleton";
