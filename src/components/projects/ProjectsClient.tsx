@@ -15,7 +15,7 @@ import { Input } from "@/components/ui/input";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { MoreHorizontal, PlusCircle, Search, Filter } from "lucide-react";
+import { MoreHorizontal, PlusCircle, Search, Filter, Edit, Trash2 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { Badge } from "../ui/badge";
 import { format } from "date-fns";
@@ -26,7 +26,8 @@ import {
   DropdownMenuTrigger 
 } from "../ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
-
+import { ProjectDetails } from "./ProjectDetails";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 const worksiteFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -52,7 +53,7 @@ const SummaryCard = ({ title, value, iconColor }: { title: string, value: number
     </Card>
 );
 
-export function ProjectsClient() {
+export function ProjectsClient({ showControls = true }: { showControls?: boolean}) {
   const [user, setUser] = useState<User | null>(null);
   const [worksites, setWorksites] = useState<Worksite[]>([]);
   const [filteredWorksites, setFilteredWorksites] = useState<Worksite[]>([]);
@@ -186,86 +187,98 @@ export function ProjectsClient() {
 
   return (
     <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-            <div className="relative w-full sm:w-64">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                <Input 
-                    placeholder="Search projects..." 
-                    className="pl-10" 
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                />
+        {showControls && (
+            <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="relative w-full sm:w-64">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input 
+                        placeholder="Search projects..." 
+                        className="pl-10" 
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                    />
+                </div>
+                <div className="flex items-center gap-2">
+                    <Select value={statusFilter} onValueChange={setStatusFilter}>
+                        <SelectTrigger className="w-full sm:w-[180px]">
+                            <Filter className="mr-2 h-4 w-4" />
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Projects</SelectItem>
+                            <SelectItem value="active">Active</SelectItem>
+                            <SelectItem value="completed">Completed</SelectItem>
+                            <SelectItem value="on-hold">On Hold</SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <Button onClick={openAddDialog}>
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Add Project
+                    </Button>
+                </div>
             </div>
-            <div className="flex items-center gap-2">
-                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                    <SelectTrigger className="w-full sm:w-[180px]">
-                        <Filter className="mr-2 h-4 w-4" />
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        <SelectItem value="all">All Projects</SelectItem>
-                        <SelectItem value="active">Active</SelectItem>
-                        <SelectItem value="completed">Completed</SelectItem>
-                        <SelectItem value="on-hold">On Hold</SelectItem>
-                    </SelectContent>
-                </Select>
-                 <Button onClick={openAddDialog}>
-                    <PlusCircle className="mr-2 h-4 w-4" />
-                    Add Project
-                </Button>
-            </div>
-        </div>
+        )}
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-            <SummaryCard title="Total Projects" value={summaryCounts.total} iconColor="bg-blue-500" />
-            <SummaryCard title="Active" value={summaryCounts.active} iconColor="bg-green-500" />
-            <SummaryCard title="Completed" value={summaryCounts.completed} iconColor="bg-blue-500" />
-            <SummaryCard title="On Hold" value={summaryCounts.onHold} iconColor="bg-orange-500" />
-        </div>
+        {showControls && (
+             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <SummaryCard title="Total Projects" value={summaryCounts.total} iconColor="bg-blue-500" />
+                <SummaryCard title="Active" value={summaryCounts.active} iconColor="bg-green-500" />
+                <SummaryCard title="Completed" value={summaryCounts.completed} iconColor="bg-blue-500" />
+                <SummaryCard title="On Hold" value={summaryCounts.onHold} iconColor="bg-orange-500" />
+            </div>
+        )}
         
         {filteredWorksites.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredWorksites.map(site => (
-                    <Card key={site.id} className="flex flex-col">
-                        <CardHeader>
-                            <div className="flex items-start justify-between">
-                                <div>
-                                    <CardTitle className="text-xl">{site.name}</CardTitle>
-                                    <CardDescription>{site.location}</CardDescription>
+            <Accordion type="single" collapsible className="w-full space-y-4">
+            {filteredWorksites.map(site => (
+               <AccordionItem value={site.id} key={site.id} className="border-b-0">
+                  <Card>
+                    <CardHeader className="p-4">
+                      <div className="flex items-center justify-between">
+                         <AccordionTrigger className="w-full p-0 hover:no-underline">
+                             <div className="flex flex-col items-start text-left">
+                                <CardTitle className="text-xl">{site.name}</CardTitle>
+                                <CardDescription>{site.location}</CardDescription>
+                             </div>
+                         </AccordionTrigger>
+                          {showControls && (
+                               <div className="flex items-center gap-2 ml-4">
+                                  <Button variant="ghost" size="icon" onClick={() => openEditDialog(site)}>
+                                      <Edit className="h-4 w-4" />
+                                  </Button>
+                                  <Button variant="ghost" size="icon" onClick={() => handleRemoveWorksite(site.id, site.name)}>
+                                      <Trash2 className="h-4 w-4 text-destructive" />
+                                  </Button>
                                 </div>
-                                 <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="icon" className="h-8 w-8">
-                                            <MoreHorizontal className="h-4 w-4" />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => openEditDialog(site)}>Edit</DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => handleRemoveWorksite(site.id, site.name)} className="text-destructive">Delete</DropdownMenuItem>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                          )}
+                      </div>
+                    </CardHeader>
+                     <CardContent className="px-4 pb-4">
+                         <div>
+                             <div className="flex justify-between items-center mb-1">
+                                <p className="text-sm font-medium">Progress</p>
+                                <p className="text-sm font-medium">{site.progress}%</p>
                             </div>
-                        </CardHeader>
-                        <CardContent className="flex-grow space-y-4">
-                            <div>
-                                 <div className="flex justify-between items-center mb-1">
-                                    <p className="text-sm font-medium">Progress</p>
-                                    <p className="text-sm font-medium">{site.progress}%</p>
-                                </div>
-                                <Progress value={site.progress} />
-                            </div>
-                        </CardContent>
-                        <CardFooter className="flex justify-between items-center text-sm text-muted-foreground">
-                            <Badge variant="outline" className={
-                                site.status === 'active' ? "border-green-500 text-green-600 bg-green-50" :
-                                site.status === 'completed' ? "border-blue-500 text-blue-600 bg-blue-50" :
-                                "border-orange-500 text-orange-600 bg-orange-50"
-                            }>{site.status}</Badge>
-                            <span>Created {format(new Date(site.createdAt), "d/M/yyyy")}</span>
-                        </CardFooter>
-                    </Card>
-                ))}
-            </div>
+                            <Progress value={site.progress} />
+                        </div>
+                     </CardContent>
+                     <CardFooter className="px-4 pb-4 flex justify-between items-center text-sm text-muted-foreground">
+                        <Badge variant="outline" className={
+                            site.status === 'active' ? "border-green-500 text-green-600 bg-green-50" :
+                            site.status === 'completed' ? "border-blue-500 text-blue-600 bg-blue-50" :
+                            "border-orange-500 text-orange-600 bg-orange-50"
+                        }>{site.status}</Badge>
+                         {site.createdAt && (
+                           <span>Created {format(new Date(site.createdAt), "d/M/yyyy")}</span>
+                         )}
+                     </CardFooter>
+                     <AccordionContent>
+                        <ProjectDetails project={site} />
+                     </AccordionContent>
+                  </Card>
+               </AccordionItem>
+            ))}
+         </Accordion>
         ) : (
              <div className="h-40 text-center flex flex-col items-center justify-center border rounded-md">
                 <CardTitle>No Projects Found</CardTitle>
@@ -274,7 +287,13 @@ export function ProjectsClient() {
         )}
       
 
-      <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
+      <Dialog open={isFormOpen} onOpenChange={(isOpen) => {
+          setIsFormOpen(isOpen);
+          if (!isOpen) {
+              setEditingWorksite(null);
+              form.reset();
+          }
+      }}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingWorksite ? 'Edit Project' : 'Add New Project'}</DialogTitle>
@@ -298,7 +317,7 @@ export function ProjectsClient() {
                 </div>
                  <FormField control={form.control} name="radius" render={({ field }) => (
                     <FormItem><FormLabel>Geofence Radius (meters)</FormLabel><FormControl><Input type="number" placeholder="e.g. 100" {...field} /></FormControl><FormMessage /></FormItem>
-                )} />
+                 )} />
                 <FormField control={form.control} name="progress" render={({ field }) => (
                     <FormItem><FormLabel>Progress (%)</FormLabel><FormControl><Input type="number" placeholder="e.g. 40" {...field} /></FormControl><FormMessage /></FormItem>
                 )} />

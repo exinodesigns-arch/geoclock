@@ -47,7 +47,7 @@ export const getWorksites = async (): Promise<Worksite[]> => {
     return snapshot.docs.map(doc => doc.data() as Worksite);
 };
 
-export const addWorksite = async (worksite: Omit<Worksite, 'id' | 'createdAt'>): Promise<Worksite> => {
+export const addWorksite = async (worksite: Omit<Worksite, 'id' | 'createdAt'> & { createdAt?: string }): Promise<Worksite> => {
     const worksitesCollection = getWorksitesCollection();
     const docRef = doc(worksitesCollection);
     const newWorksite = { ...worksite, id: docRef.id, createdAt: new Date().toISOString() };
