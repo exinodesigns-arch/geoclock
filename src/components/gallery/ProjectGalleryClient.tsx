@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { getAuthenticatedUser, type User } from "@/lib/users";
+import { getAuthenticatedUser, getUsers, type User } from "@/lib/users";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp, Timestamp, query, orderBy } from 'firebase/firestore';
@@ -16,12 +16,12 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "../ui/skeleton";
 import Image from "next/image";
-import { Upload, Trash2, Loader2, User as UserIcon, Calendar, Landmark } from "lucide-react";
+import { Upload, Trash2, Loader2, User as UserIcon, Calendar, Landmark, Camera, LogIn, LogOut } from "lucide-react";
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Badge } from "../ui/badge";
 
-
-type GalleryItem = {
+type UploadedItem = {
     id: string;
     imageUrl: string;
     storagePath: string;
@@ -33,15 +33,38 @@ type GalleryItem = {
     projectName: string;
 }
 
+type AttendanceItem = {
+    userId: string;
+    status: 'Clocked In' | 'Clocked Out';
+    time: Timestamp;
+    photo: string | null;
+    worksiteName: string;
+};
+
+type CombinedItem = {
+    id: string;
+    type: 'gallery' | 'attendance';
+    imageUrl: string;
+    storagePath?: string;
+    description?: string;
+    actorName: string;
+    actorId: string;
+    timestamp: Timestamp;
+    projectId: string;
+    projectName: string;
+    attendanceStatus?: 'Clocked In' | 'Clocked Out';
+}
+
 export function ProjectGalleryClient() {
     const [user, setUser] = useState<User | null>(null);
     const [worksites, setWorksites] = useState<Worksite[]>([]);
-    const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
-    const [filteredItems, setFilteredItems] = useState<GalleryItem[]>([]);
+    const [combinedItems, setCombinedItems] = useState<CombinedItem[]>([]);
+    const [filteredItems, setFilteredItems] = useState<CombinedItem[]>([]);
     const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
     const [isLoading, setIsLoading] = useState(true);
     const [isUploading, setIsUploading] = useState(false);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [viewingImage, setViewingImage] = useState<string | null>(null);
 
     const [fileToUpload, setFileToUpload] = useState<File | null>(null);
     const [description, setDescription] = useState("");
@@ -67,21 +90,63 @@ export function ProjectGalleryClient() {
         const fetchInitialData = async () => {
             setIsLoading(true);
             try {
-                const [sites, items] = await Promise.all([
+                const [sites, users, gallerySnapshot, attendanceSnapshot] = await Promise.all([
                     getWorksites(),
-                    (async () => {
-                        const q = query(collection(db, "gallery"), orderBy("uploadedAt", "desc"));
-                        const querySnapshot = await getDocs(q);
-                        return querySnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as GalleryItem));
-                    })()
+                    getUsers(),
+                    getDocs(query(collection(db, "gallery"), orderBy("uploadedAt", "desc"))),
+                    getDocs(query(collection(db, "attendance"), orderBy("time", "desc"))),
                 ]);
+
+                const usersMap = new Map(users.map(u => [u.id, u]));
+                const worksitesMap = new Map(sites.map(w => [w.id, w]));
                 
                 setWorksites(sites);
-                setGalleryItems(items);
-                setFilteredItems(items);
+                
+                const galleryItems: CombinedItem[] = gallerySnapshot.docs.map(doc => {
+                    const data = { id: doc.id, ...doc.data() } as UploadedItem;
+                    return {
+                        id: data.id,
+                        type: 'gallery',
+                        imageUrl: data.imageUrl,
+                        storagePath: data.storagePath,
+                        description: data.description,
+                        actorName: data.uploadedBy,
+                        actorId: data.uploaderId,
+                        timestamp: data.uploadedAt,
+                        projectId: data.projectId,
+                        projectName: data.projectName,
+                    }
+                });
+
+                const attendanceItems: CombinedItem[] = attendanceSnapshot.docs.flatMap(doc => {
+                    const data = doc.data() as AttendanceItem;
+                    const actor = usersMap.get(data.userId);
+                    const project = sites.find(s => s.name === data.worksiteName);
+                    
+                    if (data.photo && actor && project) {
+                         return [{
+                            id: doc.id,
+                            type: 'attendance',
+                            imageUrl: data.photo,
+                            actorName: actor.name,
+                            actorId: actor.id,
+                            timestamp: data.time,
+                            projectId: project.id,
+                            projectName: project.name,
+                            attendanceStatus: data.status,
+                        }];
+                    }
+                    return [];
+                });
+                
+                const allItems = [...galleryItems, ...attendanceItems].sort((a,b) => b.timestamp.toMillis() - a.timestamp.toMillis());
+
+                setCombinedItems(allItems);
+                setFilteredItems(allItems);
+
             } catch (error) {
                 console.error("Failed to fetch gallery data", error);
-                toast({variant: "destructive", title: "Error", description: "Could not load gallery data."});
+                toast({variant: "destructive", title: "Error", description: "Could not load all photo data."});
             } finally {
                 setIsLoading(false);
             }
@@ -92,11 +157,11 @@ export function ProjectGalleryClient() {
 
     useEffect(() => {
         if (selectedProjectId === "all") {
-            setFilteredItems(galleryItems);
+            setFilteredItems(combinedItems);
         } else {
-            setFilteredItems(galleryItems.filter(item => item.projectId === selectedProjectId));
+            setFilteredItems(combinedItems.filter(item => item.projectId === selectedProjectId));
         }
-    }, [selectedProjectId, galleryItems]);
+    }, [selectedProjectId, combinedItems]);
 
     const resetDialogState = () => {
         setFileToUpload(null);
@@ -137,8 +202,10 @@ export function ProjectGalleryClient() {
             const storageRef = ref(storage, storagePath);
             const snapshot = await uploadBytes(storageRef, fileToUpload);
             const imageUrl = await getDownloadURL(snapshot.ref);
-
-            const newItemData: Omit<GalleryItem, 'id' | 'uploadedAt'> = {
+            
+            const newDocRef = doc(collection(db, "gallery"));
+            const newItemData: UploadedItem = {
+                id: newDocRef.id,
                 imageUrl,
                 storagePath,
                 description,
@@ -146,22 +213,25 @@ export function ProjectGalleryClient() {
                 uploaderId: user.id,
                 projectId: selectedWorksite.id,
                 projectName: selectedWorksite.name,
-                // uploadedAt is added by server
+                uploadedAt: Timestamp.now(),
             };
 
-            const docRef = await addDoc(collection(db, "gallery"), {
-                ...newItemData,
-                uploadedAt: serverTimestamp(),
-            });
+            await setDoc(newDocRef, newItemData);
 
-            // To avoid re-fetching, we optimistically add to state with a client-side timestamp
-            const newItem: GalleryItem = {
-                id: docRef.id,
-                ...newItemData,
-                uploadedAt: Timestamp.now()
+            const newItemForState: CombinedItem = {
+                id: newDocRef.id,
+                type: 'gallery',
+                imageUrl,
+                storagePath,
+                description,
+                actorName: user.name,
+                actorId: user.id,
+                timestamp: newItemData.uploadedAt,
+                projectId: selectedWorksite.id,
+                projectName: selectedWorksite.name,
             };
             
-            setGalleryItems(prev => [newItem, ...prev]);
+            setCombinedItems(prev => [newItemForState, ...prev]);
             
             toast({ title: "Upload Successful", description: "Your photo has been added to the gallery." });
             setIsDialogOpen(false);
@@ -175,9 +245,9 @@ export function ProjectGalleryClient() {
         }
     };
 
-    const handleDelete = async (item: GalleryItem) => {
-        if (!user || user.role !== 'admin') {
-            toast({ variant: "destructive", title: "Permission Denied", description: "You are not authorized to delete photos." });
+    const handleDelete = async (item: CombinedItem) => {
+        if (!user || user.role !== 'admin' || item.type !== 'gallery' || !item.storagePath) {
+            toast({ variant: "destructive", title: "Permission Denied", description: "You can only delete manually uploaded gallery photos." });
             return;
         }
         if (!confirm("Are you sure you want to delete this photo? This action cannot be undone.")) return;
@@ -188,7 +258,7 @@ export function ProjectGalleryClient() {
 
             await deleteDoc(doc(db, "gallery", item.id));
 
-            setGalleryItems(prev => prev.filter(i => i.id !== item.id));
+            setCombinedItems(prev => prev.filter(i => i.id !== item.id));
             toast({ variant: "destructive", title: "Photo Deleted", description: "The photo has been removed from the gallery." });
 
         } catch(error) {
@@ -241,15 +311,17 @@ export function ProjectGalleryClient() {
                     {filteredItems.map(item => (
                         <Card key={item.id} className="overflow-hidden flex flex-col group">
                             <CardHeader className="p-0 relative">
+                                <button onClick={() => setViewingImage(item.imageUrl)} className="block w-full aspect-video">
                                 <Image 
                                     src={item.imageUrl}
                                     alt={item.description || "Project gallery image"}
                                     width={400}
                                     height={300}
-                                    className="aspect-video w-full object-cover"
+                                    className="w-full h-full object-cover"
                                     data-ai-hint="construction site"
                                 />
-                                {user?.role === 'admin' && (
+                                </button>
+                                {user?.role === 'admin' && item.type === 'gallery' && (
                                     <Button
                                         variant="destructive"
                                         size="icon"
@@ -261,20 +333,30 @@ export function ProjectGalleryClient() {
                                 )}
                             </CardHeader>
                             <CardContent className="p-4 flex-grow">
-                                <p className="text-sm text-foreground">{item.description || "No description."}</p>
+                                {item.type === 'attendance' ? (
+                                    <div className="flex items-center gap-2">
+                                        <Badge variant={item.attendanceStatus === 'Clocked In' ? 'default' : 'destructive'} className={item.attendanceStatus === 'Clocked In' ? 'bg-green-600' : ''}>
+                                            {item.attendanceStatus === 'Clocked In' ? <LogIn className="mr-1 h-3 w-3" /> : <LogOut className="mr-1 h-3 w-3" />}
+                                            {item.attendanceStatus}
+                                        </Badge>
+                                        <p className="text-sm text-foreground truncate">{item.actorName}</p>
+                                    </div>
+                                ) : (
+                                    <p className="text-sm text-foreground">{item.description || "No description."}</p>
+                                )}
                             </CardContent>
                             <CardFooter className="p-4 pt-0 text-xs text-muted-foreground flex flex-col items-start gap-2">
                                 <div className="flex items-center gap-2">
                                     <Landmark className="h-3 w-3" />
                                     <span>{item.projectName}</span>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <UserIcon className="h-3 w-3" />
-                                    <span>{item.uploadedBy}</span>
+                                 <div className="flex items-center gap-2">
+                                    {item.type === 'gallery' ? <UserIcon className="h-3 w-3" /> : <Camera className="h-3 w-3" />}
+                                    <span>{item.type === 'gallery' ? 'Uploaded by' : 'Photo by'}: {item.actorName}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Calendar className="h-3 w-3" />
-                                    <span>{item.uploadedAt ? format(item.uploadedAt.toDate(), "PPP") : "Just now"}</span>
+                                    <span>{item.timestamp ? format(item.timestamp.toDate(), "PPP p") : "Just now"}</span>
                                 </div>
                             </CardFooter>
                         </Card>
@@ -337,6 +419,23 @@ export function ProjectGalleryClient() {
                     </div>
                 </DialogContent>
             </Dialog>
+
+             <Dialog open={!!viewingImage} onOpenChange={() => setViewingImage(null)}>
+                <DialogContent className="p-0 border-0 max-w-3xl bg-transparent shadow-none">
+                    <DialogHeader className="sr-only">
+                        <DialogTitle>Enlarged Photo</DialogTitle>
+                    </DialogHeader>
+                    <Image 
+                        src={viewingImage || "https://placehold.co/800x600.png"} 
+                        alt="Enlarged gallery photo" 
+                        width={800} 
+                        height={600} 
+                        className="w-full h-auto object-contain rounded-lg"
+                    />
+                </DialogContent>
+            </Dialog>
         </>
     )
 }
+
+    
