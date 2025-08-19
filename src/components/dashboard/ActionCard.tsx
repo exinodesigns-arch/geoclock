@@ -128,61 +128,48 @@ function CameraDialog({ isOpen, onOpenChange, onPhotoTaken, isClockedIn }: Camer
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const [stream, setStream] = useState<MediaStream | null>(null);
-  const [isStartingCamera, setIsStartingCamera] = useState(false);
   const [isVideoReady, setIsVideoReady] = useState(false);
   const { toast } = useToast();
 
-  const stopCamera = useCallback(() => {
-    if (stream) {
-      stream.getTracks().forEach((track) => track.stop());
-    }
-    if (videoRef.current) {
-        videoRef.current.srcObject = null;
-    }
-    setStream(null);
-    setIsVideoReady(false);
-  }, [stream]);
-
-  // Cleanup effect
   useEffect(() => {
-    return () => {
-      stopCamera();
-    };
-  }, [stopCamera]);
+    let stream: MediaStream | null = null;
+    
+    const startCamera = async () => {
+        setIsVideoReady(false);
+        setHasCameraPermission(null);
+        if (!isOpen) return;
 
-
-  const startCamera = useCallback(async () => {
-    setIsStartingCamera(true);
-    // facingMode: 'user' for clock-in selfie, 'environment' for clock-out site photo.
-    const facingMode = !isClockedIn ? "user" : "environment"; 
-    try {
-        const newStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode } });
-        setHasCameraPermission(true);
-        setStream(newStream);
-        if (videoRef.current) {
-            videoRef.current.srcObject = newStream;
+        try {
+            // facingMode: 'user' for clock-in selfie, 'environment' for clock-out site photo.
+            const facingMode = !isClockedIn ? "user" : "environment"; 
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode } });
+            
+            setHasCameraPermission(true);
+            if (videoRef.current) {
+                videoRef.current.srcObject = stream;
+            }
+        } catch (error) {
+            console.error("Camera start error:", error);
+            setHasCameraPermission(false);
+            toast({ variant: "destructive", title: "Camera Access Denied", description: "Please enable camera permissions to use this feature." });
+            onOpenChange(false);
         }
-    } catch (error) {
-        console.error("Camera start error:", error);
-        setHasCameraPermission(false);
-        toast({ variant: "destructive", title: "Camera Access Denied", description: "Please enable camera permissions to use this feature." });
-        onOpenChange(false); // Close dialog on error
-    } finally {
-        setIsStartingCamera(false);
-    }
-  }, [isClockedIn, toast, onOpenChange]);
+    };
+    
+    startCamera();
 
-  useEffect(() => {
-    if (isOpen) {
-      startCamera();
-    } else {
-      stopCamera();
-    }
-  }, [isOpen, startCamera, stopCamera]);
+    return () => {
+        if (stream) {
+            stream.getTracks().forEach((track) => track.stop());
+        }
+        if(videoRef.current) {
+            videoRef.current.srcObject = null;
+        }
+    };
+  }, [isOpen, isClockedIn, onOpenChange, toast]);
 
   const handleCapture = () => {
-    if (videoRef.current && canvasRef.current && stream) {
+    if (videoRef.current && canvasRef.current) {
       const video = videoRef.current;
       const canvas = canvasRef.current;
       canvas.width = video.videoWidth;
@@ -209,7 +196,7 @@ function CameraDialog({ isOpen, onOpenChange, onPhotoTaken, isClockedIn }: Camer
           <div className="relative aspect-video w-full overflow-hidden rounded-md border bg-muted">
             <video
               ref={videoRef}
-              className={`h-full w-full object-cover ${!stream || !isVideoReady ? "hidden" : ""}`}
+              className={`h-full w-full object-cover ${!isVideoReady ? "hidden" : ""}`}
               autoPlay
               playsInline
               muted
@@ -218,13 +205,13 @@ function CameraDialog({ isOpen, onOpenChange, onPhotoTaken, isClockedIn }: Camer
             />
             <canvas ref={canvasRef} className="hidden" />
 
-            {(isStartingCamera || (!isVideoReady && stream)) && (
+            {hasCameraPermission === null && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
                     <Loader2 className="h-8 w-8 animate-spin text-primary" />
                     <p className="mt-2 text-sm text-muted-foreground">Starting camera...</p>
                 </div>
             )}
-             {hasCameraPermission === false && (
+            {hasCameraPermission === false && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80">
                      <Alert variant="destructive" className="m-4">
                         <AlertTriangle className="h-4 w-4" />
@@ -238,7 +225,7 @@ function CameraDialog({ isOpen, onOpenChange, onPhotoTaken, isClockedIn }: Camer
           </div>
           <Button
             onClick={handleCapture}
-            disabled={!isVideoReady || isStartingCamera}
+            disabled={!isVideoReady}
             className="w-full"
           >
             <Camera className="mr-2 h-4 w-4" />
