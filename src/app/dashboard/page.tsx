@@ -39,7 +39,7 @@ export default function DashboardPage({
   if (isLoading) {
     return (
       <main className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
-         <div className="w-full max-w-6xl space-y-8">
+         <div className="w-full max-w-7xl space-y-8">
             <header className="flex flex-wrap items-center justify-between gap-4">
                <div className="flex items-center gap-4">
                   <Logo className="h-10 w-10 text-primary" />
@@ -67,9 +67,11 @@ export default function DashboardPage({
     return null; 
   }
 
+  const isManager = user.role === 'admin' || user.role === 'site-engineer';
+
   return (
     <main className="flex min-h-screen flex-col items-center bg-background p-4 sm:p-6 md:p-8">
-      <div className="w-full max-w-6xl space-y-8">
+      <div className={`w-full ${isManager ? 'max-w-7xl' : 'max-w-6xl'} space-y-8`}>
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <Logo className="h-10 w-10 text-primary" />
@@ -83,7 +85,7 @@ export default function DashboardPage({
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {(user.role === 'admin' || user.role === 'site-engineer') && (
+            {isManager && (
               <>
                 <Button asChild variant="outline" size="sm">
                     <Link href="/attendance-manager">

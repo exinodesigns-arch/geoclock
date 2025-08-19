@@ -182,7 +182,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
             )}
           </>
         ) : (
-            <ProjectsClient />
+            <ProjectsClient showControls={false} />
         )}
       </div>
     </>

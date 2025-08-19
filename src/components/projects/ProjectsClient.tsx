@@ -28,7 +28,11 @@ const worksiteFormSchema = z.object({
 
 type WorksiteFormData = z.infer<typeof worksiteFormSchema>;
 
-export function ProjectsClient() {
+type ProjectsClientProps = {
+  showControls?: boolean;
+}
+
+export function ProjectsClient({ showControls = true }: ProjectsClientProps) {
   const [user, setUser] = useState<User | null>(null);
   const [worksites, setWorksites] = useState<Worksite[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -51,15 +55,20 @@ export function ProjectsClient() {
   useEffect(() => {
     const authUser = getAuthenticatedUser();
     if (!authUser || (authUser.role !== 'admin' && authUser.role !== 'site-engineer')) {
-      toast({ variant: "destructive", title: "Unauthorized", description: "You do not have access to this page." });
-      router.push("/dashboard");
+      if (showControls) {
+          toast({ variant: "destructive", title: "Unauthorized", description: "You do not have access to this page." });
+          router.push("/dashboard");
+      }
       return;
     }
     setUser(authUser);
-  }, [router, toast]);
+  }, [router, toast, showControls]);
   
   useEffect(() => {
-    if (!user) return;
+    if (!user && !showControls) {
+        const authUser = getAuthenticatedUser();
+        if(authUser) setUser(authUser);
+    }
     
     const fetchWorksites = async () => {
         setIsLoading(true);
@@ -68,7 +77,7 @@ export function ProjectsClient() {
         setIsLoading(false);
     }
     fetchWorksites();
-  }, [user]);
+  }, [user, showControls]);
 
   const openAddDialog = () => {
     setEditingWorksite(null);
@@ -136,34 +145,38 @@ export function ProjectsClient() {
                 <CardTitle>All Projects</CardTitle>
                 <CardDescription>Expand each project to view its dashboard and reports.</CardDescription>
             </div>
-            <Button onClick={openAddDialog}>Add Project</Button>
+            {showControls && <Button onClick={openAddDialog}>Add Project</Button>}
         </CardHeader>
         <CardContent>
             {worksites.length > 0 ? (
-                <Accordion type="single" collapsible className="w-full">
+                <Accordion type="multiple" className="w-full space-y-4">
                     {worksites.map((site) => (
-                        <AccordionItem value={site.id} key={site.id}>
-                           <div className="flex items-center w-full">
-                             <AccordionTrigger className="hover:no-underline flex-1">
-                                <div className="flex flex-col text-left">
-                                    <span className="font-semibold text-base">{site.name}</span>
-                                    <span className="text-xs text-muted-foreground">
-                                        Location: {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)} | Radius: {site.radius}m
-                                    </span>
-                                </div>
-                             </AccordionTrigger>
-                             <div className="flex items-center gap-2 pr-4">
-                                  <Button variant="ghost" size="icon" onClick={(e) => openEditDialog(e, site)}>
-                                     <Edit className="h-4 w-4" />
-                                 </Button>
-                                 <Button variant="ghost" size="icon" onClick={(e) => handleRemoveWorksite(e, site.id, site.name)}>
-                                     <Trash2 className="h-4 w-4 text-destructive" />
-                                 </Button>
+                        <AccordionItem value={site.id} key={site.id} className="border-b-0">
+                           <Card className="overflow-hidden">
+                             <div className="flex items-center w-full bg-muted/50 p-2">
+                                <AccordionTrigger className="hover:no-underline flex-1 p-2">
+                                    <div className="flex flex-col text-left">
+                                        <span className="font-semibold text-base">{site.name}</span>
+                                        <span className="text-xs text-muted-foreground">
+                                            Location: {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)} | Radius: {site.radius}m
+                                        </span>
+                                    </div>
+                                </AccordionTrigger>
+                                {showControls && (
+                                    <div className="flex items-center gap-2 pr-4">
+                                        <Button variant="ghost" size="icon" onClick={(e) => openEditDialog(e, site)}>
+                                            <Edit className="h-4 w-4" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" onClick={(e) => handleRemoveWorksite(e, site.id, site.name)}>
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                    </div>
+                                )}
                              </div>
-                           </div>
-                            <AccordionContent>
-                               <ProjectDetails project={site} />
-                            </AccordionContent>
+                              <AccordionContent>
+                                 <ProjectDetails project={site} />
+                              </AccordionContent>
+                           </Card>
                         </AccordionItem>
                     ))}
                 </Accordion>
