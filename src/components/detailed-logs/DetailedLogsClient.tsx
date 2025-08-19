@@ -18,6 +18,9 @@ import { LogIn, LogOut, ChevronLeft, ChevronRight, IndianRupee } from "lucide-re
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
+import { getWorksites, type Worksite } from "@/lib/worksites";
+import { Input } from "../ui/input";
+import { Textarea } from "../ui/textarea";
 
 type AttendanceRecord = {
     userId: string;
@@ -33,9 +36,19 @@ type UserLog = {
 };
 
 type AttendanceStatus = 'present' | 'absent' | 'half-day';
+
+type DailyWorkDetail = {
+    status: AttendanceStatus;
+    projectId?: string;
+    workDescription?: string;
+    approxQty?: number;
+    overtime?: number;
+};
+
 type ManualAttendance = {
-    [date: string]: AttendanceStatus;
-}
+    [date: string]: DailyWorkDetail;
+};
+
 type MonthlyAttendance = {
     userId: string;
     month: number;
@@ -51,6 +64,7 @@ export function DetailedLogsClient() {
   
   // State for manual attendance
   const [laborUsers, setLaborUsers] = useState<User[]>([]);
+  const [worksites, setWorksites] = useState<Worksite[]>([]);
   const [selectedUserId, setSelectedUserId] = useState<string>('');
   const [currentDate, setCurrentDate] = useState(new Date());
   const [manualAttendance, setManualAttendance] = useState<ManualAttendance>({});
@@ -66,9 +80,12 @@ export function DetailedLogsClient() {
 
     const fetchData = async () => {
       try {
-        const allUsers = await getUsers();
+        const [allUsers, sites] = await Promise.all([getUsers(), getWorksites()]);
+        
         const labors = allUsers.filter(u => u.role === 'labor');
         setLaborUsers(labors);
+        setWorksites(sites);
+
         if (labors.length > 0) {
             setSelectedUserId(labors[0].id);
         }
@@ -121,9 +138,17 @@ export function DetailedLogsClient() {
   }, [selectedUserId, currentDate]);
 
 
-  const handleAttendanceChange = (date: string, status: AttendanceStatus) => {
-    setManualAttendance(prev => ({...prev, [date]: status}));
-  }
+  const handleAttendanceChange = (date: string, field: keyof DailyWorkDetail, value: any) => {
+    setManualAttendance(prev => ({
+        ...prev,
+        [date]: {
+            ...prev[date],
+            status: prev[date]?.status || 'absent',
+            [field]: value,
+        },
+    }));
+  };
+
 
   const handleSaveAttendance = async () => {
     if (!selectedUserId) return;
@@ -165,22 +190,20 @@ export function DetailedLogsClient() {
       }
 
       return (
-        <div className="grid grid-cols-7 gap-2">
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
-                <div key={day} className="text-center font-bold text-muted-foreground">{day}</div>
-            ))}
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4">
             {days.map(day => {
                 const dateStr = format(day, 'yyyy-MM-dd');
-                const attendanceStatus = manualAttendance[dateStr] || 'absent';
+                const dayDetail = manualAttendance[dateStr] || { status: 'absent' };
+                const attendanceStatus = dayDetail.status;
                 const hasClockIn = userClockedInDays.has(dateStr);
                 
                 return (
-                    <div key={dateStr} className="p-2 border rounded-md text-center space-y-2">
+                    <Card key={dateStr} className="p-3 space-y-3 flex flex-col">
                         <div className="flex items-center justify-between">
-                            <span className="font-semibold">{format(day, 'd')}</span>
+                            <span className="font-semibold text-sm">{format(day, 'd, EEE')}</span>
                             {hasClockIn && <LogIn className="h-4 w-4 text-green-500" title="Clock-in record exists" />}
                         </div>
-                        <Select value={attendanceStatus} onValueChange={(val: AttendanceStatus) => handleAttendanceChange(dateStr, val)}>
+                        <Select value={attendanceStatus} onValueChange={(val: AttendanceStatus) => handleAttendanceChange(dateStr, 'status', val)}>
                             <SelectTrigger className={cn("text-xs h-8", 
                                 attendanceStatus === 'present' && "bg-green-100 border-green-300",
                                 attendanceStatus === 'half-day' && "bg-yellow-100 border-yellow-300",
@@ -194,7 +217,37 @@ export function DetailedLogsClient() {
                                 <SelectItem value="absent">Absent</SelectItem>
                             </SelectContent>
                         </Select>
-                    </div>
+
+                        <Select value={dayDetail.projectId || ''} onValueChange={(val) => handleAttendanceChange(dateStr, 'projectId', val)}>
+                            <SelectTrigger className="text-xs h-8"><SelectValue placeholder="Select Project" /></SelectTrigger>
+                            <SelectContent>
+                                {worksites.map(site => <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>)}
+                            </SelectContent>
+                        </Select>
+
+                        <Textarea 
+                            placeholder="Work description..."
+                            className="text-xs min-h-[60px]"
+                            value={dayDetail.workDescription || ''}
+                            onChange={(e) => handleAttendanceChange(dateStr, 'workDescription', e.target.value)}
+                         />
+                         
+                         <Input 
+                            type="number"
+                            placeholder="Approx. Qty"
+                            className="text-xs h-8"
+                            value={dayDetail.approxQty || ''}
+                            onChange={(e) => handleAttendanceChange(dateStr, 'approxQty', e.target.valueAsNumber)}
+                        />
+
+                        <Input
+                           type="number"
+                           placeholder="OT: 0"
+                           className="text-xs h-8"
+                           value={dayDetail.overtime || ''}
+                           onChange={(e) => handleAttendanceChange(dateStr, 'overtime', e.target.valueAsNumber)}
+                        />
+                    </Card>
                 );
             })}
         </div>
@@ -217,7 +270,7 @@ export function DetailedLogsClient() {
   return (
     <Card>
       <CardContent className="p-4 sm:p-6">
-        <Tabs defaultValue="logs">
+        <Tabs defaultValue="manual">
           <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3">
             <TabsTrigger value="logs">Attendance Log</TabsTrigger>
             <TabsTrigger value="manual">Manual Attendance</TabsTrigger>
@@ -304,7 +357,7 @@ export function DetailedLogsClient() {
             <Card>
                 <CardHeader>
                     <CardTitle>Mark Manual Attendance</CardTitle>
-                    <CardDescription>Select a laborer and month to mark their attendance. This will be used for payment calculations.</CardDescription>
+                    <CardDescription>Select a laborer and month to mark attendance, project, overtime, and work details. This will be used for payment calculations.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div className="flex flex-wrap gap-4 items-center">
@@ -371,22 +424,25 @@ function PaymentReportsTab({ allUsers }: { allUsers: User[] }) {
     const calculateReport = (user: User) => {
         const userAttendance = monthlyAttendance.find(att => att.userId === user.id);
         let totalDays = 0;
+        let totalOt = 0;
+        
         if(userAttendance) {
-            for (const status of Object.values(userAttendance.attendance)) {
-                if (status === 'present') totalDays += 1;
-                if (status === 'half-day') totalDays += 0.5;
+            for (const dailyWork of Object.values(userAttendance.attendance)) {
+                if (dailyWork.status === 'present') totalDays += 1;
+                if (dailyWork.status === 'half-day') totalDays += 0.5;
+                if (dailyWork.overtime) totalOt += dailyWork.overtime;
             }
         }
         
         const dailyWage = user.wage || 0;
         const advance = user.advance || 0;
         const wagePay = totalDays * dailyWage;
-        const otHours = 0; // Placeholder
-        const otPay = 0; // Placeholder
+        // Assuming OT pay is double the hourly rate for an 8-hour day
+        const otPay = (dailyWage / 8) * 2 * totalOt;
         const grossPay = wagePay + otPay;
         const netPay = grossPay - advance;
 
-        return { totalDays, wagePay, otHours, otPay, grossPay, advance, netPay };
+        return { totalDays, wagePay, otHours: totalOt, otPay, grossPay, advance, netPay };
     };
     
     if (isLoading) {
