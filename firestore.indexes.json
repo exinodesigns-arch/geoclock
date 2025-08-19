@@ -1,3 +1,4 @@
+
 {
   "indexes": [
     {
@@ -29,6 +30,20 @@
         {
           "fieldPath": "year",
           "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "attendance",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "worksiteName",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "time",
+          "order": "DESCENDING"
         }
       ]
     }
