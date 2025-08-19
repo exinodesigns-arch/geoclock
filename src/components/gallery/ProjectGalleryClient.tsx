@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { getAuthenticatedUser, getUsers, type User } from "@/lib/users";
+import { getAuthenticatedUser, type User } from "@/lib/users";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp, Timestamp, query, orderBy } from 'firebase/firestore';
@@ -20,6 +20,7 @@ import { Upload, Trash2, Loader2, User as UserIcon, Calendar, Landmark, Camera, 
 import { format } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "../ui/badge";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 
 type UploadedItem = {
     id: string;
@@ -55,12 +56,12 @@ type CombinedItem = {
     attendanceStatus?: 'Clocked In' | 'Clocked Out';
 }
 
+type GroupedItems = Map<string, { projectName: string; items: CombinedItem[] }>;
+
 export function ProjectGalleryClient() {
     const [user, setUser] = useState<User | null>(null);
     const [worksites, setWorksites] = useState<Worksite[]>([]);
-    const [combinedItems, setCombinedItems] = useState<CombinedItem[]>([]);
-    const [filteredItems, setFilteredItems] = useState<CombinedItem[]>([]);
-    const [selectedProjectId, setSelectedProjectId] = useState<string>("all");
+    const [groupedItems, setGroupedItems] = useState<GroupedItems>(new Map());
     const [isLoading, setIsLoading] = useState(true);
     const [isUploading, setIsUploading] = useState(false);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -84,84 +85,87 @@ export function ProjectGalleryClient() {
         setUser(authUser);
     }, [router, toast]);
     
-    useEffect(() => {
+    const fetchAndGroupData = async () => {
         if (!user) return;
-        
-        const fetchInitialData = async () => {
-            setIsLoading(true);
-            try {
-                const [sites, users, gallerySnapshot, attendanceSnapshot] = await Promise.all([
-                    getWorksites(),
-                    getUsers(),
-                    getDocs(query(collection(db, "gallery"), orderBy("uploadedAt", "desc"))),
-                    getDocs(query(collection(db, "attendance"), orderBy("time", "desc"))),
-                ]);
+        setIsLoading(true);
+        try {
+            const [sites, users, gallerySnapshot, attendanceSnapshot] = await Promise.all([
+                getWorksites(),
+                getUsers(),
+                getDocs(query(collection(db, "gallery"), orderBy("uploadedAt", "desc"))),
+                getDocs(query(collection(db, "attendance"), orderBy("time", "desc"))),
+            ]);
 
-                const usersMap = new Map(users.map(u => [u.id, u]));
-                const worksitesMap = new Map(sites.map(w => [w.id, w]));
+            const usersMap = new Map(users.map(u => [u.id, u]));
+            
+            setWorksites(sites);
+            
+            const galleryItems: CombinedItem[] = gallerySnapshot.docs.map(doc => {
+                const data = { id: doc.id, ...doc.data() } as UploadedItem;
+                return {
+                    id: data.id,
+                    type: 'gallery',
+                    imageUrl: data.imageUrl,
+                    storagePath: data.storagePath,
+                    description: data.description,
+                    actorName: data.uploadedBy,
+                    actorId: data.uploaderId,
+                    timestamp: data.uploadedAt,
+                    projectId: data.projectId,
+                    projectName: data.projectName,
+                }
+            });
+
+            const attendanceItems: CombinedItem[] = attendanceSnapshot.docs.flatMap(doc => {
+                const data = doc.data() as AttendanceItem;
+                const actor = usersMap.get(data.userId);
+                const project = sites.find(s => s.name === data.worksiteName);
                 
-                setWorksites(sites);
-                
-                const galleryItems: CombinedItem[] = gallerySnapshot.docs.map(doc => {
-                    const data = { id: doc.id, ...doc.data() } as UploadedItem;
-                    return {
-                        id: data.id,
-                        type: 'gallery',
-                        imageUrl: data.imageUrl,
-                        storagePath: data.storagePath,
-                        description: data.description,
-                        actorName: data.uploadedBy,
-                        actorId: data.uploaderId,
-                        timestamp: data.uploadedAt,
-                        projectId: data.projectId,
-                        projectName: data.projectName,
-                    }
-                });
+                if (data.photo && actor && project) {
+                        return [{
+                        id: doc.id,
+                        type: 'attendance',
+                        imageUrl: data.photo,
+                        actorName: actor.name,
+                        actorId: actor.id,
+                        timestamp: data.time,
+                        projectId: project.id,
+                        projectName: project.name,
+                        attendanceStatus: data.status,
+                    }];
+                }
+                return [];
+            });
+            
+            const allItems = [...galleryItems, ...attendanceItems].sort((a,b) => b.timestamp.toMillis() - a.timestamp.toMillis());
 
-                const attendanceItems: CombinedItem[] = attendanceSnapshot.docs.flatMap(doc => {
-                    const data = doc.data() as AttendanceItem;
-                    const actor = usersMap.get(data.userId);
-                    const project = sites.find(s => s.name === data.worksiteName);
-                    
-                    if (data.photo && actor && project) {
-                         return [{
-                            id: doc.id,
-                            type: 'attendance',
-                            imageUrl: data.photo,
-                            actorName: actor.name,
-                            actorId: actor.id,
-                            timestamp: data.time,
-                            projectId: project.id,
-                            projectName: project.name,
-                            attendanceStatus: data.status,
-                        }];
-                    }
-                    return [];
-                });
-                
-                const allItems = [...galleryItems, ...attendanceItems].sort((a,b) => b.timestamp.toMillis() - a.timestamp.toMillis());
+            // Group items by project
+            const groups: GroupedItems = new Map();
+            allItems.forEach(item => {
+                if (!item.projectId) return;
 
-                setCombinedItems(allItems);
-                setFilteredItems(allItems);
+                if (!groups.has(item.projectId)) {
+                    groups.set(item.projectId, { projectName: item.projectName, items: [] });
+                }
+                groups.get(item.projectId)!.items.push(item);
+            });
 
-            } catch (error) {
-                console.error("Failed to fetch gallery data", error);
-                toast({variant: "destructive", title: "Error", description: "Could not load all photo data."});
-            } finally {
-                setIsLoading(false);
-            }
+            setGroupedItems(groups);
+
+        } catch (error) {
+            console.error("Failed to fetch gallery data", error);
+            toast({variant: "destructive", title: "Error", description: "Could not load all photo data."});
+        } finally {
+            setIsLoading(false);
         }
+    }
 
-        fetchInitialData();
+    useEffect(() => {
+        if(user) {
+            fetchAndGroupData();
+        }
     }, [user, toast]);
 
-    useEffect(() => {
-        if (selectedProjectId === "all") {
-            setFilteredItems(combinedItems);
-        } else {
-            setFilteredItems(combinedItems.filter(item => item.projectId === selectedProjectId));
-        }
-    }, [selectedProjectId, combinedItems]);
 
     const resetDialogState = () => {
         setFileToUpload(null);
@@ -175,7 +179,7 @@ export function ProjectGalleryClient() {
     const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
-             if (file.size > 5 * 1024 * 1024) { // 5MB limit
+                if (file.size > 5 * 1024 * 1024) { // 5MB limit
                 toast({ variant: "destructive", title: "File too large", description: "Please select an image smaller than 5MB." });
                 return;
             }
@@ -192,9 +196,9 @@ export function ProjectGalleryClient() {
 
         const selectedWorksite = worksites.find(w => w.id === uploadProjectId);
         if (!selectedWorksite) {
-             toast({ variant: "destructive", title: "Project not found." });
-             setIsUploading(false);
-             return;
+                toast({ variant: "destructive", title: "Project not found." });
+                setIsUploading(false);
+                return;
         }
 
         try {
@@ -217,21 +221,8 @@ export function ProjectGalleryClient() {
             };
 
             await setDoc(newDocRef, newItemData);
-
-            const newItemForState: CombinedItem = {
-                id: newDocRef.id,
-                type: 'gallery',
-                imageUrl,
-                storagePath,
-                description,
-                actorName: user.name,
-                actorId: user.id,
-                timestamp: newItemData.uploadedAt,
-                projectId: selectedWorksite.id,
-                projectName: selectedWorksite.name,
-            };
             
-            setCombinedItems(prev => [newItemForState, ...prev]);
+            await fetchAndGroupData(); // Refetch all data to update the view
             
             toast({ title: "Upload Successful", description: "Your photo has been added to the gallery." });
             setIsDialogOpen(false);
@@ -258,7 +249,7 @@ export function ProjectGalleryClient() {
 
             await deleteDoc(doc(db, "gallery", item.id));
 
-            setCombinedItems(prev => prev.filter(i => i.id !== item.id));
+            await fetchAndGroupData(); // Refetch to update UI
             toast({ variant: "destructive", title: "Photo Deleted", description: "The photo has been removed from the gallery." });
 
         } catch(error) {
@@ -267,25 +258,9 @@ export function ProjectGalleryClient() {
         }
     }
 
-
     return (
         <>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="w-full sm:w-auto">
-                    <Select value={selectedProjectId} onValueChange={setSelectedProjectId} disabled={isLoading}>
-                         <SelectTrigger className="w-full sm:w-[280px]">
-                            <SelectValue placeholder="Filter by project..." />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">All Projects</SelectItem>
-                             {worksites.map((site) => (
-                                <SelectItem key={site.id} value={site.id}>
-                                {site.name}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
+            <div className="flex flex-wrap items-center justify-end gap-4">
                 <Button onClick={() => setIsDialogOpen(true)} disabled={worksites.length === 0}>
                     <Upload className="mr-2 h-4 w-4" />
                     Upload Photo
@@ -293,75 +268,82 @@ export function ProjectGalleryClient() {
             </div>
 
             {isLoading ? (
-                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {[...Array(8)].map((_, i) => (
-                        <Skeleton key={i} className="h-64 w-full" />
+                <div className="mt-6 space-y-4">
+                    {[...Array(3)].map((_, i) => (
+                        <Skeleton key={i} className="h-24 w-full" />
                     ))}
                 </div>
-            ) : filteredItems.length === 0 ? (
+            ) : groupedItems.size === 0 ? (
                 <div className="mt-6 flex flex-col items-center justify-center text-center py-16 border rounded-lg bg-card text-card-foreground">
                     <CardTitle>The Gallery is Empty</CardTitle>
-                    <p className="text-muted-foreground mt-2">{selectedProjectId === "all" ? "Be the first to upload a photo!" : "No photos found for this project."}</p>
+                    <p className="text-muted-foreground mt-2">Be the first to upload a photo!</p>
                     {worksites.length === 0 && (
-                         <p className="text-muted-foreground mt-1">You must add a project before you can upload photos.</p>
+                            <p className="text-muted-foreground mt-1">You must add a project before you can upload photos.</p>
                     )}
                 </div>
             ) : (
-                <div className="mt-6 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-                    {filteredItems.map(item => (
-                        <Card key={item.id} className="overflow-hidden flex flex-col group">
-                            <CardHeader className="p-0 relative">
-                                <button onClick={() => setViewingImage(item.imageUrl)} className="block w-full aspect-video">
-                                <Image 
-                                    src={item.imageUrl}
-                                    alt={item.description || "Project gallery image"}
-                                    width={400}
-                                    height={300}
-                                    className="w-full h-full object-cover"
-                                    data-ai-hint="construction site"
-                                />
-                                </button>
-                                {user?.role === 'admin' && item.type === 'gallery' && (
-                                    <Button
-                                        variant="destructive"
-                                        size="icon"
-                                        className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                                        onClick={() => handleDelete(item)}
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                )}
-                            </CardHeader>
-                            <CardContent className="p-4 flex-grow">
-                                {item.type === 'attendance' ? (
-                                    <div className="flex items-center gap-2">
-                                        <Badge variant={item.attendanceStatus === 'Clocked In' ? 'default' : 'destructive'} className={item.attendanceStatus === 'Clocked In' ? 'bg-green-600' : ''}>
-                                            {item.attendanceStatus === 'Clocked In' ? <LogIn className="mr-1 h-3 w-3" /> : <LogOut className="mr-1 h-3 w-3" />}
-                                            {item.attendanceStatus}
-                                        </Badge>
-                                        <p className="text-sm text-foreground truncate">{item.actorName}</p>
-                                    </div>
-                                ) : (
-                                    <p className="text-sm text-foreground">{item.description || "No description."}</p>
-                                )}
-                            </CardContent>
-                            <CardFooter className="p-4 pt-0 text-xs text-muted-foreground flex flex-col items-start gap-2">
-                                <div className="flex items-center gap-2">
-                                    <Landmark className="h-3 w-3" />
-                                    <span>{item.projectName}</span>
+                <Accordion type="multiple" className="w-full mt-6 space-y-4">
+                    {Array.from(groupedItems.entries()).map(([projectId, { projectName, items }]) => (
+                        <AccordionItem value={projectId} key={projectId} className="border rounded-lg bg-card">
+                            <AccordionTrigger className="p-4 text-lg font-semibold hover:no-underline">
+                                {projectName} ({items.length} photos)
+                            </AccordionTrigger>
+                            <AccordionContent className="p-4 pt-0">
+                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+                                    {items.map(item => (
+                                        <Card key={item.id} className="overflow-hidden flex flex-col group">
+                                            <CardHeader className="p-0 relative">
+                                                <button onClick={() => setViewingImage(item.imageUrl)} className="block w-full aspect-video">
+                                                <Image 
+                                                    src={item.imageUrl}
+                                                    alt={item.description || "Project gallery image"}
+                                                    width={400}
+                                                    height={300}
+                                                    className="w-full h-full object-cover"
+                                                    data-ai-hint="construction site"
+                                                />
+                                                </button>
+                                                {user?.role === 'admin' && item.type === 'gallery' && (
+                                                    <Button
+                                                        variant="destructive"
+                                                        size="icon"
+                                                        className="absolute top-2 right-2 h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
+                                                        onClick={() => handleDelete(item)}
+                                                    >
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </Button>
+                                                )}
+                                            </CardHeader>
+                                            <CardContent className="p-4 flex-grow">
+                                                {item.type === 'attendance' ? (
+                                                    <div className="flex items-center gap-2">
+                                                        <Badge variant={item.attendanceStatus === 'Clocked In' ? 'default' : 'destructive'} className={item.attendanceStatus === 'Clocked In' ? 'bg-green-600' : ''}>
+                                                            {item.attendanceStatus === 'Clocked In' ? <LogIn className="mr-1 h-3 w-3" /> : <LogOut className="mr-1 h-3 w-3" />}
+                                                            {item.attendanceStatus}
+                                                        </Badge>
+                                                        <p className="text-sm text-foreground truncate">{item.actorName}</p>
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-sm text-foreground">{item.description || "No description."}</p>
+                                                )}
+                                            </CardContent>
+                                            <CardFooter className="p-4 pt-0 text-xs text-muted-foreground flex flex-col items-start gap-2">
+                                                <div className="flex items-center gap-2">
+                                                    {item.type === 'gallery' ? <UserIcon className="h-3 w-3" /> : <Camera className="h-3 w-3" />}
+                                                    <span>{item.type === 'gallery' ? 'Uploaded by' : 'Photo by'}: {item.actorName}</span>
+                                                </div>
+                                                <div className="flex items-center gap-2">
+                                                    <Calendar className="h-3 w-3" />
+                                                    <span>{item.timestamp ? format(item.timestamp.toDate(), "PPP p") : "Just now"}</span>
+                                                </div>
+                                            </CardFooter>
+                                        </Card>
+                                    ))}
                                 </div>
-                                 <div className="flex items-center gap-2">
-                                    {item.type === 'gallery' ? <UserIcon className="h-3 w-3" /> : <Camera className="h-3 w-3" />}
-                                    <span>{item.type === 'gallery' ? 'Uploaded by' : 'Photo by'}: {item.actorName}</span>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Calendar className="h-3 w-3" />
-                                    <span>{item.timestamp ? format(item.timestamp.toDate(), "PPP p") : "Just now"}</span>
-                                </div>
-                            </CardFooter>
-                        </Card>
+                            </AccordionContent>
+                        </AccordionItem>
                     ))}
-                </div>
+                </Accordion>
             )}
 
 
@@ -392,7 +374,7 @@ export function ProjectGalleryClient() {
                             </SelectContent>
                         </Select>
 
-                         <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
+                            <Button variant="outline" className="w-full" onClick={() => fileInputRef.current?.click()} disabled={isUploading}>
                             {fileToUpload ? `Selected: ${fileToUpload.name}` : "Choose Image"}
                         </Button>
                         <Input
@@ -403,7 +385,7 @@ export function ProjectGalleryClient() {
                             onChange={handleFileSelect}
                             disabled={isUploading}
                         />
-                       
+                        
                         <Textarea 
                             placeholder="Add a description for the photo..."
                             value={description}
@@ -420,7 +402,7 @@ export function ProjectGalleryClient() {
                 </DialogContent>
             </Dialog>
 
-             <Dialog open={!!viewingImage} onOpenChange={() => setViewingImage(null)}>
+                <Dialog open={!!viewingImage} onOpenChange={() => setViewingImage(null)}>
                 <DialogContent className="p-0 border-0 max-w-3xl bg-transparent shadow-none">
                     <DialogHeader className="sr-only">
                         <DialogTitle>Enlarged Photo</DialogTitle>
@@ -437,5 +419,3 @@ export function ProjectGalleryClient() {
         </>
     )
 }
-
-    
