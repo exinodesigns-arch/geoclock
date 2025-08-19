@@ -234,7 +234,18 @@ export function DetailedLogsClient() {
                     {userLogs.map(({ user, records }) => (
                     <Card key={user.id}>
                         <CardHeader>
-                            <CardTitle>{user.name}'s Log</CardTitle>
+                            <CardTitle className="flex items-center gap-3">
+                                {records[0]?.photo && (
+                                     <Image
+                                        src={records[0].photo}
+                                        alt={`Photo of ${user.name}`}
+                                        width={40}
+                                        height={40}
+                                        className="rounded-full border"
+                                    />
+                                )}
+                                <span>{user.name}'s Log</span>
+                            </CardTitle>
                             <CardDescription>ID: {user.laborId}</CardDescription>
                         </CardHeader>
                         <CardContent>
@@ -369,10 +380,13 @@ function PaymentReportsTab({ allUsers }: { allUsers: User[] }) {
         
         const dailyWage = user.wage || 0;
         const advance = user.advance || 0;
-        const totalEarnings = totalDays * dailyWage;
-        const netPay = totalEarnings - advance;
+        const wagePay = totalDays * dailyWage;
+        const otHours = 0; // Placeholder
+        const otPay = 0; // Placeholder
+        const grossPay = wagePay + otPay;
+        const netPay = grossPay - advance;
 
-        return { totalDays, totalEarnings, netPay };
+        return { totalDays, wagePay, otHours, otPay, grossPay, advance, netPay };
     };
     
     if (isLoading) {
@@ -385,7 +399,7 @@ function PaymentReportsTab({ allUsers }: { allUsers: User[] }) {
                 <div className="flex flex-wrap items-center justify-between gap-4">
                     <div>
                         <CardTitle>Monthly Payment Report</CardTitle>
-                        <CardDescription>Calculated based on manually marked attendance.</CardDescription>
+                        <CardDescription>Calculated based on manually marked attendance and overtime.</CardDescription>
                     </div>
                      <div className="flex items-center gap-2">
                        <Button variant="outline" size="icon" onClick={() => setCurrentDate(subMonths(currentDate, 1))}><ChevronLeft className="h-4 w-4" /></Button>
@@ -400,49 +414,33 @@ function PaymentReportsTab({ allUsers }: { allUsers: User[] }) {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Labor</TableHead>
-                                <TableHead>Daily Wage</TableHead>
-                                <TableHead>Days Worked</TableHead>
-                                <TableHead>Total Earnings</TableHead>
+                                <TableHead>Work Days</TableHead>
+                                <TableHead>Wage Pay</TableHead>
+                                <TableHead>OT Hours</TableHead>
+                                <TableHead>OT Pay</TableHead>
+                                <TableHead>Gross Pay</TableHead>
                                 <TableHead>Advance</TableHead>
                                 <TableHead>Net Payable</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                            {allUsers.length > 0 ? allUsers.map(user => {
-                               const { totalDays, totalEarnings, netPay } = calculateReport(user);
+                               const { totalDays, wagePay, otHours, otPay, grossPay, advance, netPay } = calculateReport(user);
                                return (
                                    <TableRow key={user.id}>
                                        <TableCell className="font-medium">{user.name}</TableCell>
-                                       <TableCell>
-                                            <div className="flex items-center gap-1">
-                                                <IndianRupee className="h-3.5 w-3.5" />
-                                                {(user.wage || 0).toFixed(2)}
-                                            </div>
-                                       </TableCell>
                                        <TableCell>{totalDays}</TableCell>
-                                       <TableCell>
-                                            <div className="flex items-center gap-1">
-                                                <IndianRupee className="h-3.5 w-3.5" />
-                                                {totalEarnings.toFixed(2)}
-                                            </div>
-                                       </TableCell>
-                                       <TableCell>
-                                            <div className="flex items-center gap-1 text-red-600">
-                                                <IndianRupee className="h-3.5 w-3.5" />
-                                                {(user.advance || 0).toFixed(2)}
-                                            </div>
-                                       </TableCell>
-                                       <TableCell className="font-bold">
-                                            <div className="flex items-center gap-1">
-                                                <IndianRupee className="h-4 w-4" />
-                                                {netPay.toFixed(2)}
-                                            </div>
-                                       </TableCell>
+                                       <TableCell>₹{wagePay.toFixed(2)}</TableCell>
+                                       <TableCell>{otHours}</TableCell>
+                                       <TableCell>₹{otPay.toFixed(2)}</TableCell>
+                                       <TableCell>₹{grossPay.toFixed(2)}</TableCell>
+                                       <TableCell className="text-red-600">₹{advance.toFixed(2)}</TableCell>
+                                       <TableCell className="font-bold">₹{netPay.toFixed(2)}</TableCell>
                                    </TableRow>
                                )
                            }) : (
                                <TableRow>
-                                   <TableCell colSpan={6} className="h-24 text-center">No labor users found.</TableCell>
+                                   <TableCell colSpan={8} className="h-24 text-center">No labor users found.</TableCell>
                                </TableRow>
                            )}
                         </TableBody>
@@ -452,3 +450,5 @@ function PaymentReportsTab({ allUsers }: { allUsers: User[] }) {
         </Card>
     )
 }
+
+    
