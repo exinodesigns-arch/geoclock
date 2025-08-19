@@ -31,8 +31,8 @@ export function ReportsClient() {
         
         const q = query(
             collection(db, "attendance"),
-            where("userId", "==", user.id),
-            orderBy("time", "desc")
+            where("userId", "==", user.id)
+            // orderBy("time", "desc") // This requires a composite index, sorting on client instead.
         );
         
         const snapshot = await getDocs(q);
@@ -45,6 +45,9 @@ export function ReportsClient() {
                 worksiteName: data.worksiteName
             } as Omit<AttendanceRecord, 'userId'|'time'> & { time: Timestamp };
         });
+        
+        // Sort records on the client side
+        userRecords.sort((a, b) => b.time.toMillis() - a.time.toMillis());
 
         setRecords(userRecords);
         setIsLoading(false);
