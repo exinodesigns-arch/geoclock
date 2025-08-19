@@ -3,7 +3,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { getAuthenticatedUser, getUsers, type User } from "@/lib/users";
+import { getAuthenticatedUser, type User } from "@/lib/users";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { db, storage } from "@/lib/firebase";
 import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp, Timestamp, query, orderBy } from 'firebase/firestore';
@@ -16,12 +16,15 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Skeleton } from "../ui/skeleton";
 import Image from "next/image";
-import { Upload, Trash2, Loader2, User as UserIcon, Calendar, Landmark, Camera, LogIn, LogOut, ChevronLeft, ChevronRight, Calendar as CalendarIcon } from "lucide-react";
+import { Upload, Trash2, Loader2, User as UserIcon, Calendar, Landmark, Camera, LogIn, LogOut, ChevronLeft, ChevronRight, Calendar as CalendarIcon, Minus, Plus, Square } from "lucide-react";
 import { format, isSameDay, addDays, subDays } from "date-fns";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Badge } from "../ui/badge";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar as CalendarPicker } from "@/components/ui/calendar";
+import { getUsers } from "@/lib/users";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { cn } from "@/lib/utils";
 
 type UploadedItem = {
     id: string;
@@ -58,16 +61,20 @@ type CombinedItem = {
 }
 
 type GroupedItems = Map<string, { projectName: string; items: CombinedItem[] }>;
+type ViewSize = "small" | "medium" | "large";
+
 
 export function ProjectGalleryClient() {
     const [user, setUser] = useState<User | null>(null);
     const [worksites, setWorksites] = useState<Worksite[]>([]);
     const [groupedItems, setGroupedItems] = useState<GroupedItems>(new Map());
     const [isLoading, setIsLoading] = useState(true);
-    const [isUploading, setIsUploading] = useState(false);
+    const [isUploading, setIsUploading] = useState(isUploading);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [viewingImage, setViewingImage] = useState<string | null>(null);
     const [selectedDate, setSelectedDate] = useState<Date | null>(null);
+    const [viewSize, setViewSize] = useState<ViewSize>("medium");
+
 
     const [fileToUpload, setFileToUpload] = useState<File | null>(null);
     const [description, setDescription] = useState("");
@@ -265,39 +272,54 @@ export function ProjectGalleryClient() {
             toast({ variant: "destructive", title: "Deletion Failed", description: "Could not delete the photo. Please try again." });
         }
     }
+    
+    const gridClasses = {
+      small: "grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10",
+      medium: "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5",
+      large: "grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4",
+    };
 
     return (
         <>
-            <div className="flex flex-wrap items-center justify-between gap-4">
-                 <div className="flex items-center gap-2">
-                    <Button variant="outline" size="icon" onClick={() => setSelectedDate(d => d ? subDays(d, 1) : null)}>
-                        <ChevronLeft className="h-4 w-4" />
-                    </Button>
-                    <Popover>
-                        <PopoverTrigger asChild>
-                            <Button variant="outline" className="w-[280px] justify-start text-left font-normal">
-                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                            <CalendarPicker
-                                mode="single"
-                                selected={selectedDate || undefined}
-                                onSelect={(date) => setSelectedDate(date || null)}
-                                initialFocus
-                                disabled={(date) => date > new Date() || date < new Date("2000-01-01")}
-                            />
-                        </PopoverContent>
-                    </Popover>
-                    <Button variant="outline" size="icon" onClick={() => setSelectedDate(d => d ? addDays(d, 1) : null)}>
-                        <ChevronRight className="h-4 w-4" />
-                    </Button>
+            <div className="space-y-4">
+                 <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="icon" onClick={() => setSelectedDate(d => d ? subDays(d, 1) : null)}>
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" className="w-[280px] justify-start text-left font-normal">
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {selectedDate ? format(selectedDate, "PPP") : <span>Pick a date</span>}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <CalendarPicker
+                                    mode="single"
+                                    selected={selectedDate || undefined}
+                                    onSelect={(date) => setSelectedDate(date || null)}
+                                    initialFocus
+                                    disabled={(date) => date > new Date() || date < new Date("2000-01-01")}
+                                />
+                            </PopoverContent>
+                        </Popover>
+                        <Button variant="outline" size="icon" onClick={() => setSelectedDate(d => d ? addDays(d, 1) : null)}>
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                     <div className="flex items-center gap-2">
+                         <ToggleGroup type="single" value={viewSize} onValueChange={(value: ViewSize) => {if(value) setViewSize(value)}}>
+                            <ToggleGroupItem value="small" aria-label="Small view"><Minus className="h-4 w-4"/></ToggleGroupItem>
+                            <ToggleGroupItem value="medium" aria-label="Medium view"><Square className="h-4 w-4"/></ToggleGroupItem>
+                            <ToggleGroupItem value="large" aria-label="Large view"><Plus className="h-4 w-4"/></ToggleGroupItem>
+                        </ToggleGroup>
+                        <Button onClick={() => setIsDialogOpen(true)} disabled={worksites.length === 0}>
+                            <Upload className="mr-2 h-4 w-4" />
+                            Upload Photo
+                        </Button>
+                     </div>
                 </div>
-                <Button onClick={() => setIsDialogOpen(true)} disabled={worksites.length === 0}>
-                    <Upload className="mr-2 h-4 w-4" />
-                    Upload Photo
-                </Button>
             </div>
 
             {isLoading ? (
@@ -318,7 +340,7 @@ export function ProjectGalleryClient() {
                     {Array.from(groupedItems.entries()).map(([projectId, { projectName, items }]) => (
                         <div key={projectId} className="space-y-4">
                              <h2 className="text-2xl font-bold tracking-tight">{projectName}</h2>
-                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+                             <div className={cn("grid gap-6", gridClasses[viewSize])}>
                                 {items.map(item => (
                                     <Card key={item.id} className="overflow-hidden flex flex-col group">
                                         <CardHeader className="p-0 relative">
