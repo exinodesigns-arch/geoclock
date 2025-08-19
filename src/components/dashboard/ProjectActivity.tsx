@@ -63,8 +63,7 @@ export function ProjectActivity({ selectedProjectId, selectedDate }: ProjectActi
                     getDocs(query(collection(db, "attendance"), 
                         where("worksiteName", "==", selectedProjectId),
                         where("time", ">=", dayStart),
-                        where("time", "<=", dayEnd),
-                        orderBy("time", "desc")
+                        where("time", "<=", dayEnd)
                     )),
                     getDocs(collection(db, "manualAttendance"))
                 ]);
@@ -95,6 +94,9 @@ export function ProjectActivity({ selectedProjectId, selectedDate }: ProjectActi
                         });
                     }
                 });
+
+                fullActivities.sort((a, b) => b.time.toMillis() - a.time.toMillis());
+
                 setActivities(fullActivities);
             } catch (error) {
                 console.error("Error fetching project activity:", error);
