@@ -106,7 +106,7 @@ export function RecentActivity() {
                                 className="rounded-full border object-cover"
                             />
                             <div className="flex-grow">
-                                <p className="text-sm">
+                                <div className="text-sm">
                                     <span className="font-semibold">{activity.user.name}</span>
                                     <Badge
                                         variant={activity.status === 'Clocked In' ? 'default' : 'destructive'}
@@ -115,7 +115,7 @@ export function RecentActivity() {
                                         {activity.status === 'Clocked In' ? <LogIn className="mr-1 h-3 w-3"/> : <LogOut className="mr-1 h-3 w-3"/>}
                                         {activity.status}
                                     </Badge>
-                                </p>
+                                </div>
                                 <p className="text-xs text-muted-foreground">
                                     at {activity.worksiteName} &middot; {formatDistanceToNow(activity.time.toDate(), { addSuffix: true })}
                                 </p>
