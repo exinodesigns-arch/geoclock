@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { LogIn, LogOut } from "lucide-react";
+import { LogIn, LogOut, Landmark } from "lucide-react";
 import type { Timestamp } from "firebase/firestore";
 
 type AttendanceHistoryTableProps = {
@@ -34,6 +34,7 @@ export function AttendanceHistoryTable({
               <TableRow>
                 <TableHead className="w-[100px]">Event</TableHead>
                 <TableHead>Date & Time</TableHead>
+                <TableHead>Project</TableHead>
                 <TableHead className="text-center">Photo</TableHead>
               </TableRow>
             </TableHeader>
@@ -42,6 +43,7 @@ export function AttendanceHistoryTable({
               <TableRow key={i}>
                 <TableCell><Skeleton className="h-6 w-24" /></TableCell>
                 <TableCell><Skeleton className="h-6 w-48" /></TableCell>
+                <TableCell><Skeleton className="h-6 w-32" /></TableCell>
                 <TableCell className="flex justify-center"><Skeleton className="h-10 w-10 rounded-full" /></TableCell>
               </TableRow>
             ))}
@@ -66,6 +68,7 @@ export function AttendanceHistoryTable({
           <TableRow>
             <TableHead className="w-[120px]">Event</TableHead>
             <TableHead>Date & Time</TableHead>
+            <TableHead>Project</TableHead>
             <TableHead className="text-center">Photo</TableHead>
           </TableRow>
         </TableHeader>
@@ -88,6 +91,12 @@ export function AttendanceHistoryTable({
                   ? format(record.time.toDate(), "PPP p")
                   : "N/A"}
               </TableCell>
+              <TableCell>
+                <div className="flex items-center gap-2">
+                    <Landmark className="h-4 w-4 text-muted-foreground" />
+                    <span>{record.worksiteName}</span>
+                </div>
+              </TableCell>
               <TableCell className="text-center">
                 {record.photo ? (
                   <Image
@@ -109,3 +118,4 @@ export function AttendanceHistoryTable({
     </div>
   );
 }
+
