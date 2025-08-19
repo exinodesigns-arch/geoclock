@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { getAuthenticatedUser, type User } from "@/lib/users";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { db, storage } from "@/lib/firebase";
-import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp, Timestamp, query, orderBy } from 'firebase/firestore';
+import { collection, addDoc, getDocs, deleteDoc, doc, serverTimestamp, Timestamp, query, orderBy, setDoc } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { useToast } from "@/hooks/use-toast";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -69,7 +69,7 @@ export function ProjectGalleryClient() {
     const [worksites, setWorksites] = useState<Worksite[]>([]);
     const [groupedItems, setGroupedItems] = useState<GroupedItems>(new Map());
     const [isLoading, setIsLoading] = useState(true);
-    const [isUploading, setIsUploading] = useState(isUploading);
+    const [isUploading, setIsUploading] = useState(false);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [viewingImage, setViewingImage] = useState<string | null>(null);
     const [selectedDate, setSelectedDate] = useState<Date | null>(null);
