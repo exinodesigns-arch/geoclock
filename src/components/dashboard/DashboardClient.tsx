@@ -15,6 +15,7 @@ import { ArrowLeft, IndianRupee } from "lucide-react";
 import { getWorksites, type Worksite } from "@/lib/worksites";
 import { RecentActivity } from "./RecentActivity";
 import { ActionCard } from "./ActionCard";
+import { PaymentSummaryCard } from "./PaymentSummaryCard";
 
 
 type AttendanceStatus = "Clocked Out" | "Clocked In";
@@ -142,6 +143,7 @@ export default function DashboardClient({ user }: DashboardClientProps) {
       <div className="space-y-6">
         {user?.role === "labor" ? (
           <>
+            <PaymentSummaryCard user={user} />
             {(user.advance && user.advance > 0) && (
               <Card>
                   <CardHeader className="flex flex-row items-center justify-between pb-2">

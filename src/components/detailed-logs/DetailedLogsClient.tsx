@@ -14,7 +14,7 @@ import { format, startOfMonth, endOfMonth, eachDayOfInterval, getMonth, getYear,
 import { Badge } from "../ui/badge";
 import { Skeleton } from "../ui/skeleton";
 import Image from "next/image";
-import { LogIn, LogOut, ChevronLeft, ChevronRight, IndianRupee } from "lucide-react";
+import { LogIn, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
@@ -270,7 +270,7 @@ export function DetailedLogsClient() {
   return (
     <Card>
       <CardContent className="p-4 sm:p-6">
-        <Tabs defaultValue="manual">
+        <Tabs defaultValue="logs">
           <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3">
             <TabsTrigger value="logs">Attendance Log</TabsTrigger>
             <TabsTrigger value="manual">Manual Attendance</TabsTrigger>
@@ -476,7 +476,7 @@ function PaymentReportsTab({ allUsers }: { allUsers: User[] }) {
                                 <TableHead>OT Pay</TableHead>
                                 <TableHead>Gross Pay</TableHead>
                                 <TableHead>Advance</TableHead>
-                                <TableHead>Net Payable</TableHead>
+                                <TableHead className="font-bold">Net Payable</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -506,5 +506,3 @@ function PaymentReportsTab({ allUsers }: { allUsers: User[] }) {
         </Card>
     )
 }
-
-    
