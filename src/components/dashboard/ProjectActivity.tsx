@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Badge } from "@/components/ui/badge";
 import { LogIn, LogOut } from "lucide-react";
 import Image from "next/image";
-import { format, startOfDay, endOfDay } from "date-fns";
+import { format, isSameDay, startOfDay, endOfDay } from "date-fns";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, Timestamp, orderBy } from 'firebase/firestore';
 import type { User } from "@/lib/users";
@@ -55,15 +55,11 @@ export function ProjectActivity({ selectedProjectId, selectedDate }: ProjectActi
             
             setIsLoading(true);
             try {
-                const dayStart = startOfDay(selectedDate);
-                const dayEnd = endOfDay(selectedDate);
 
                 const [users, attendanceSnapshot, manualAttendanceSnapshot] = await Promise.all([
                     getUsers(),
                     getDocs(query(collection(db, "attendance"), 
-                        where("worksiteName", "==", selectedProjectId),
-                        where("time", ">=", dayStart),
-                        where("time", "<=", dayEnd)
+                        where("worksiteName", "==", selectedProjectId)
                     )),
                     getDocs(collection(db, "manualAttendance"))
                 ]);
@@ -81,9 +77,14 @@ export function ProjectActivity({ selectedProjectId, selectedDate }: ProjectActi
                     }
                 });
 
+                const allActivities = attendanceSnapshot.docs.map(doc => doc.data() as AttendanceRecord);
+                
+                const dailyActivities = allActivities.filter(record => 
+                    isSameDay(record.time.toDate(), selectedDate)
+                );
+
                 const fullActivities: FullActivity[] = [];
-                attendanceSnapshot.forEach(doc => {
-                    const record = doc.data() as AttendanceRecord;
+                dailyActivities.forEach(record => {
                     const user = usersMap.get(record.userId);
                     if (user) {
                         const workDescription = manualAttendanceMap.get(user.id);
