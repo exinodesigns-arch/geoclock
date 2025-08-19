@@ -3,12 +3,10 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { getAuthenticatedUser } from "@/lib/users";
-import type { User } from "@/lib/users";
+import { getAuthenticatedUser, type User } from "@/lib/users";
 import { useToast } from "@/hooks/use-toast";
 import { getWorksites, addWorksite, updateWorksite, removeWorksite, type Worksite } from "@/lib/worksites";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "../ui/skeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,6 +16,8 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Trash2, Edit } from "lucide-react";
+import { Accordion, AccordionItem, AccordionTrigger, AccordionContent } from "@/components/ui/accordion";
+import { ProjectDetails } from "./ProjectDetails";
 
 const worksiteFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -81,7 +81,8 @@ export function ProjectsClient() {
     setIsFormOpen(true);
   };
   
-  const openEditDialog = (worksite: Worksite) => {
+  const openEditDialog = (e: React.MouseEvent, worksite: Worksite) => {
+    e.stopPropagation();
     setEditingWorksite(worksite);
     form.reset({
       name: worksite.name,
@@ -109,7 +110,8 @@ export function ProjectsClient() {
     }
   };
 
-  const handleRemoveWorksite = async (worksiteId: string, worksiteName: string) => {
+  const handleRemoveWorksite = async (e: React.MouseEvent, worksiteId: string, worksiteName: string) => {
+    e.stopPropagation();
     if (confirm(`Are you sure you want to remove the project "${worksiteName}"? This action cannot be undone.`)) {
         await removeWorksite(worksiteId);
         setWorksites(await getWorksites());
@@ -132,46 +134,44 @@ export function ProjectsClient() {
         <CardHeader className="flex flex-row items-center justify-between">
             <div>
                 <CardTitle>All Projects</CardTitle>
-                <CardDescription>A list of all worksites available for attendance marking.</CardDescription>
+                <CardDescription>Expand each project to view its dashboard and reports.</CardDescription>
             </div>
             <Button onClick={openAddDialog}>Add Project</Button>
         </CardHeader>
         <CardContent>
-            <div className="rounded-md border">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Project Name</TableHead>
-                            <TableHead>Location (Lat, Lng)</TableHead>
-                            <TableHead>Radius (meters)</TableHead>
-                            <TableHead className="text-right">Actions</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {worksites.length > 0 ? worksites.map((site) => (
-                            <TableRow key={site.id}>
-                                <TableCell className="font-medium">{site.name}</TableCell>
-                                <TableCell>{site.latitude.toFixed(4)}, {site.longitude.toFixed(4)}</TableCell>
-                                <TableCell>{site.radius}</TableCell>
-                                <TableCell className="text-right">
-                                    <Button variant="ghost" size="icon" onClick={() => openEditDialog(site)}>
-                                        <Edit className="h-4 w-4" />
-                                    </Button>
-                                    <Button variant="ghost" size="icon" onClick={() => handleRemoveWorksite(site.id, site.name)}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        )) : (
-                            <TableRow>
-                                <TableCell colSpan={4} className="h-24 text-center">
-                                    No projects found. Click "Add Project" to get started.
-                                </TableCell>
-                            </TableRow>
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
+            {worksites.length > 0 ? (
+                <Accordion type="single" collapsible className="w-full">
+                    {worksites.map((site) => (
+                        <AccordionItem value={site.id} key={site.id}>
+                            <AccordionTrigger className="hover:no-underline">
+                                <div className="flex items-center justify-between w-full">
+                                    <div className="flex flex-col text-left">
+                                        <span className="font-semibold text-base">{site.name}</span>
+                                        <span className="text-xs text-muted-foreground">
+                                            Location: {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)} | Radius: {site.radius}m
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center gap-2 pr-4">
+                                         <Button variant="ghost" size="icon" onClick={(e) => openEditDialog(e, site)}>
+                                            <Edit className="h-4 w-4" />
+                                        </Button>
+                                        <Button variant="ghost" size="icon" onClick={(e) => handleRemoveWorksite(e, site.id, site.name)}>
+                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                        </Button>
+                                    </div>
+                                </div>
+                            </AccordionTrigger>
+                            <AccordionContent>
+                               <ProjectDetails project={site} />
+                            </AccordionContent>
+                        </AccordionItem>
+                    ))}
+                </Accordion>
+            ) : (
+                <div className="h-24 text-center flex items-center justify-center border rounded-md">
+                    No projects found. Click "Add Project" to get started.
+                </div>
+            )}
         </CardContent>
       </Card>
 
