@@ -10,8 +10,9 @@ import { collection, query, where, getDocs, Timestamp } from "firebase/firestore
 import { format, isSameDay } from "date-fns";
 import { getUsers } from "@/lib/users";
 import Image from "next/image";
-import { Power, PowerOff, IndianRupee, Truck, Receipt } from "lucide-react";
+import { Power, PowerOff, IndianRupee, Truck, Receipt, Camera } from "lucide-react";
 import { Button } from "../ui/button";
+import { ScrollArea, ScrollBar } from "../ui/scroll-area";
 
 // --- Data Types ---
 type LaborActivity = {
@@ -58,6 +59,19 @@ type DailyExpense = {
     expenseDate: Timestamp;
 };
 
+type GalleryItem = {
+    id: string;
+    imageUrl: string;
+    uploadedAt: Timestamp;
+};
+
+type CombinedPhoto = {
+    url: string;
+    time: Timestamp;
+    type: 'attendance' | 'gallery';
+};
+
+
 // --- Component Props ---
 type ProjectSummaryCardProps = {
     worksite: Worksite;
@@ -72,6 +86,7 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
     const [totalLaborCost, setTotalLaborCost] = useState<number>(0);
     const [materials, setMaterials] = useState<MaterialReceived[]>([]);
     const [expenses, setExpenses] = useState<DailyExpense[]>([]);
+    const [photos, setPhotos] = useState<CombinedPhoto[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
@@ -79,16 +94,19 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
             setIsLoading(true);
             try {
                 // Fetch all required data in parallel
-                const [users, attendanceSnapshot, manualAttendanceSnapshot, materialsSnapshot, expensesSnapshot] = await Promise.all([
+                const [users, attendanceSnapshot, manualAttendanceSnapshot, materialsSnapshot, expensesSnapshot, gallerySnapshot] = await Promise.all([
                     getUsers(),
                     getDocs(query(collection(db, "attendance"), where("worksiteName", "==", worksite.name))),
                     getDocs(collection(db, "manualAttendance")),
                     getDocs(query(collection(db, "materials"), where("projectId", "==", worksite.id))),
                     getDocs(query(collection(db, "expenses"), where("projectId", "==", worksite.id))),
+                    getDocs(query(collection(db, "gallery"), where("projectId", "==", worksite.id))),
                 ]);
                 const usersMap = new Map(users.map(u => [u.id, u]));
 
                 const dateStr = format(selectedDate, 'yyyy-MM-dd');
+                const dayStart = new Date(selectedDate.setHours(0, 0, 0, 0));
+                const dayEnd = new Date(selectedDate.setHours(23, 59, 59, 999));
 
                 // Process Attendance & Labor
                 const dailyAttendance = attendanceSnapshot.docs
@@ -96,6 +114,8 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
                     .filter(rec => isSameDay(rec.time.toDate(), selectedDate));
                 
                 const latestLaborActivity = new Map<string, LaborActivity>();
+                const dailyPhotos: CombinedPhoto[] = [];
+
                 dailyAttendance.forEach(rec => {
                     const userName = usersMap.get(rec.userId)?.name;
                     if(userName) {
@@ -104,8 +124,21 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
                              latestLaborActivity.set(rec.userId, { name: userName, status: rec.status, time: rec.time, photo: rec.photo });
                         }
                     }
+                    if (rec.photo) {
+                        dailyPhotos.push({ url: rec.photo, time: rec.time, type: 'attendance' });
+                    }
                 });
                 setLabor(Array.from(latestLaborActivity.values()).sort((a,b) => b.time.toMillis() - a.time.toMillis()));
+
+                // Process Gallery Photos
+                const dailyGalleryPhotos = gallerySnapshot.docs
+                    .map(doc => ({id: doc.id, ...doc.data()} as GalleryItem))
+                    .filter(item => isSameDay(item.uploadedAt.toDate(), selectedDate))
+                    .map(item => ({ url: item.imageUrl, time: item.uploadedAt, type: 'gallery' as const }));
+
+                const combinedPhotos = [...dailyPhotos, ...dailyGalleryPhotos].sort((a, b) => b.time.toMillis() - a.time.toMillis());
+                setPhotos(combinedPhotos);
+
 
                 // Process Worklist and Labor Cost from Manual Attendance
                 const dailyWorklist: WorkListItem[] = [];
@@ -151,7 +184,7 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
     }, [worksite, selectedDate]);
 
     if (isLoading) {
-        return <Skeleton className="h-[22rem] w-full" />;
+        return <Skeleton className="h-[28rem] w-full" />;
     }
 
     return (
@@ -161,41 +194,64 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
                 <CardDescription>{worksite.location}</CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 flex-grow">
-                 <div className="grid grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                        <h4 className="font-semibold text-sm">Today's Labor</h4>
-                        {labor.length > 0 ? (
-                            <div className="text-sm space-y-2">
-                                {labor.slice(0, 3).map(l => (
-                                    <div key={l.name} className="flex justify-between items-center">
-                                        <div className="flex items-center gap-2">
-                                            <Button variant="ghost" className="h-auto w-auto p-0" onClick={() => l.photo && onImageClick(l.photo)} disabled={!l.photo}>
-                                                <Image src={l.photo || `https://placehold.co/40x40.png`} alt={`Photo of ${l.name}`} width={24} height={24} className="rounded-full border object-cover"/>
-                                            </Button>
-                                            <span className="truncate">{l.name}</span>
-                                        </div>
-                                        {l.status === 'Clocked In' ? (
-                                            <Power className="h-5 w-5 text-green-600 shrink-0" title="On Duty" />
-                                        ) : (
-                                            <PowerOff className="h-5 w-5 text-muted-foreground shrink-0" title="Off Duty" />
-                                        )}
+                <div className="space-y-3">
+                     <InfoSection icon={<Camera className="h-4 w-4 text-muted-foreground" />} title="Today's Photos">
+                         {photos.length > 0 ? (
+                            <ScrollArea className="w-full whitespace-nowrap rounded-md">
+                                <div className="flex w-max space-x-4 p-1">
+                                    {photos.map((photo, index) => (
+                                        <button key={index} onClick={() => onImageClick(photo.url)} className="focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 rounded-md">
+                                        <Image
+                                            src={photo.url}
+                                            alt="Project photo"
+                                            width={80}
+                                            height={80}
+                                            className="h-20 w-20 rounded-md object-cover"
+                                            data-ai-hint="construction site photo"
+                                        />
+                                        </button>
+                                    ))}
+                                </div>
+                                <ScrollBar orientation="horizontal" />
+                            </ScrollArea>
+                         ) : <p className="text-sm text-muted-foreground">No photos for today.</p>}
+                     </InfoSection>
+
+                    <InfoSection icon={null} title="Today's Labor & Cost">
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-2">
+                                {labor.length > 0 ? (
+                                    <div className="text-sm space-y-2">
+                                        {labor.slice(0, 3).map(l => (
+                                            <div key={l.name} className="flex justify-between items-center">
+                                                <div className="flex items-center gap-2">
+                                                    <Button variant="ghost" className="h-auto w-auto p-0" onClick={() => l.photo && onImageClick(l.photo)} disabled={!l.photo}>
+                                                        <Image src={l.photo || `https://placehold.co/40x40.png`} alt={`Photo of ${l.name}`} width={24} height={24} className="rounded-full border object-cover"/>
+                                                    </Button>
+                                                    <span className="truncate">{l.name}</span>
+                                                </div>
+                                                {l.status === 'Clocked In' ? (
+                                                    <Power className="h-5 w-5 text-green-600 shrink-0" title="On Duty" />
+                                                ) : (
+                                                    <PowerOff className="h-5 w-5 text-muted-foreground shrink-0" title="Off Duty" />
+                                                )}
+                                            </div>
+                                        ))}
+                                        {labor.length > 3 && <p className="text-xs text-muted-foreground mt-1">+ {labor.length - 3} more</p>}
                                     </div>
-                                ))}
-                                {labor.length > 3 && <p className="text-xs text-muted-foreground mt-1">+ {labor.length - 3} more</p>}
+                                ) : (
+                                    <p className="text-sm text-muted-foreground">No labor activity.</p>
+                                )}
                             </div>
-                        ) : (
-                            <p className="text-sm text-muted-foreground">No labor activity.</p>
-                        )}
-                    </div>
-                     <div className="space-y-2">
-                        <h4 className="font-semibold text-sm">Labor Cost</h4>
-                        <div className="flex items-center gap-1.5 text-xl font-bold">
-                            <IndianRupee className="h-5 w-5 text-muted-foreground" />
-                            <span>{totalLaborCost.toFixed(2)}</span>
+                            <div className="space-y-2">
+                                <div className="flex items-center gap-1.5 text-xl font-bold">
+                                    <IndianRupee className="h-5 w-5 text-muted-foreground" />
+                                    <span>{totalLaborCost.toFixed(2)}</span>
+                                </div>
+                            </div>
                         </div>
-                     </div>
-                 </div>
-                 <div className="space-y-3">
+                    </InfoSection>
+                 
                     <InfoSection icon={null} title="Today's Work List">
                          {worklist.length > 0 ? (
                              <ul className="text-sm space-y-1 list-disc list-inside">
@@ -230,7 +286,7 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
 
 function InfoSection({ icon, title, children }: { icon: React.ReactNode, title: string, children: React.ReactNode }) {
     return (
-        <div>
+        <div className="border-t pt-3">
             <div className="flex items-center gap-2 mb-2">
                 {icon}
                 <h4 className="font-semibold text-sm">{title}</h4>
@@ -239,6 +295,5 @@ function InfoSection({ icon, title, children }: { icon: React.ReactNode, title: 
         </div>
     )
 }
-
 
     
