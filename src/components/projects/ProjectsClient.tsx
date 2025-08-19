@@ -143,24 +143,24 @@ export function ProjectsClient() {
                 <Accordion type="single" collapsible className="w-full">
                     {worksites.map((site) => (
                         <AccordionItem value={site.id} key={site.id}>
-                            <AccordionTrigger className="hover:no-underline">
-                                <div className="flex items-center justify-between w-full">
-                                    <div className="flex flex-col text-left">
-                                        <span className="font-semibold text-base">{site.name}</span>
-                                        <span className="text-xs text-muted-foreground">
-                                            Location: {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)} | Radius: {site.radius}m
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2 pr-4">
-                                         <Button variant="ghost" size="icon" onClick={(e) => openEditDialog(e, site)}>
-                                            <Edit className="h-4 w-4" />
-                                        </Button>
-                                        <Button variant="ghost" size="icon" onClick={(e) => handleRemoveWorksite(e, site.id, site.name)}>
-                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                        </Button>
-                                    </div>
+                           <div className="flex items-center w-full">
+                             <AccordionTrigger className="hover:no-underline flex-1">
+                                <div className="flex flex-col text-left">
+                                    <span className="font-semibold text-base">{site.name}</span>
+                                    <span className="text-xs text-muted-foreground">
+                                        Location: {site.latitude.toFixed(4)}, {site.longitude.toFixed(4)} | Radius: {site.radius}m
+                                    </span>
                                 </div>
-                            </AccordionTrigger>
+                             </AccordionTrigger>
+                             <div className="flex items-center gap-2 pr-4">
+                                  <Button variant="ghost" size="icon" onClick={(e) => openEditDialog(e, site)}>
+                                     <Edit className="h-4 w-4" />
+                                 </Button>
+                                 <Button variant="ghost" size="icon" onClick={(e) => handleRemoveWorksite(e, site.id, site.name)}>
+                                     <Trash2 className="h-4 w-4 text-destructive" />
+                                 </Button>
+                             </div>
+                           </div>
                             <AccordionContent>
                                <ProjectDetails project={site} />
                             </AccordionContent>
