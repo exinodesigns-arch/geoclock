@@ -72,7 +72,7 @@ function ActivityFeed({ project }: { project: Worksite }) {
             try {
                 const [users, attendanceSnapshot, manualAttendanceSnapshot] = await Promise.all([
                     getUsers(),
-                    getDocs(query(collection(db, "attendance"), where("worksiteName", "==", project.name), orderBy("time", "desc"))),
+                    getDocs(query(collection(db, "attendance"), where("worksiteName", "==", project.name))),
                     getDocs(collection(db, "manualAttendance"))
                 ]);
                 
@@ -103,6 +103,10 @@ function ActivityFeed({ project }: { project: Worksite }) {
                         });
                     }
                 });
+                
+                // Sort activities by time on the client side
+                fullActivities.sort((a, b) => b.time.toMillis() - a.time.toMillis());
+
                 setActivities(fullActivities);
             } catch (error) {
                 console.error("Error fetching project activity:", error);
@@ -306,3 +310,4 @@ function LaborReport({ project }: { project: Worksite }) {
     );
 }
 
+    
