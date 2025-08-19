@@ -11,17 +11,20 @@ import { format, isSameDay } from "date-fns";
 import type { User } from "@/lib/users";
 import { getUsers } from "@/lib/users";
 import { Badge } from "../ui/badge";
+import Image from "next/image";
 
 type AttendanceRecord = {
     userId: string;
     status: "Clocked In" | "Clocked Out";
     time: Timestamp;
+    photo: string | null;
 };
 
 type LaborActivity = {
     name: string;
     status: "Clocked In" | "Clocked Out";
     time: Timestamp;
+    photo: string | null;
 };
 
 type WorkListItem = {
@@ -73,7 +76,7 @@ export function ProjectSummaryCard({ worksite, selectedDate }: ProjectSummaryCar
                     if(userName) {
                         const existing = latestLaborActivity.get(rec.userId);
                         if (!existing || rec.time.toMillis() > existing.time.toMillis()) {
-                             latestLaborActivity.set(rec.userId, { name: userName, status: rec.status, time: rec.time });
+                             latestLaborActivity.set(rec.userId, { name: userName, status: rec.status, time: rec.time, photo: rec.photo });
                         }
                     }
                 });
@@ -120,10 +123,19 @@ export function ProjectSummaryCard({ worksite, selectedDate }: ProjectSummaryCar
                 <div>
                     <h4 className="font-semibold mb-2 text-sm">Today's Labor</h4>
                     {labor.length > 0 ? (
-                         <div className="text-sm space-y-1">
+                         <div className="text-sm space-y-2">
                             {labor.slice(0, 3).map(l => (
                                 <div key={l.name} className="flex justify-between items-center">
-                                    <span>{l.name}</span>
+                                    <div className="flex items-center gap-2">
+                                        <Image 
+                                            src={l.photo || `https://placehold.co/40x40.png`}
+                                            alt={`Photo of ${l.name}`}
+                                            width={24}
+                                            height={24}
+                                            className="rounded-full border object-cover"
+                                        />
+                                        <span>{l.name}</span>
+                                    </div>
                                     <Badge variant={l.status === 'Clocked In' ? 'default' : 'secondary'} className={l.status === 'Clocked In' ? "bg-green-100 text-green-800" : ""}>{l.status}</Badge>
                                 </div>
                             ))}
