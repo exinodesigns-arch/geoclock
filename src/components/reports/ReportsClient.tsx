@@ -4,12 +4,14 @@
 import { useState, useEffect } from "react";
 import { getAuthenticatedUser, type User } from "@/lib/users";
 import { db } from "@/lib/firebase";
-import { collection, query, where, getDocs } from 'firebase/firestore';
+import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { format, getMonth, getYear, subMonths, addMonths } from "date-fns";
 import { Button } from "../ui/button";
-import { ChevronLeft, ChevronRight, IndianRupee } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { AttendanceHistoryTable } from "./AttendanceHistoryTable";
+import type { AttendanceRecord } from "@/components/dashboard/DashboardClient";
 
 type DailyWorkDetail = {
     status: 'present' | 'absent' | 'half-day';
@@ -30,7 +32,9 @@ type MonthlyAttendance = {
 export function ReportsClient() {
   const [user, setUser] = useState<User | null>(null);
   const [report, setReport] = useState<{ totalDays: number; wagePay: number; otHours: number; otPay: number; grossPay: number; advance: number; netPay: number; } | null>(null);
+  const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isRecordsLoading, setIsRecordsLoading] = useState(true);
   const [currentDate, setCurrentDate] = useState(new Date());
 
   useEffect(() => {
@@ -39,13 +43,14 @@ export function ReportsClient() {
       setUser(authUser);
     } else {
       setIsLoading(false);
+      setIsRecordsLoading(false);
     }
   }, []);
 
   useEffect(() => {
     if (!user) return;
 
-    const fetchAttendanceAndCalculate = async () => {
+    const fetchPaymentData = async () => {
         setIsLoading(true);
         const month = getMonth(currentDate);
         const year = getYear(currentDate);
@@ -85,29 +90,30 @@ export function ReportsClient() {
         setIsLoading(false);
     };
     
-    fetchAttendanceAndCalculate();
+    fetchPaymentData();
   }, [user, currentDate]);
 
-  if (isLoading) {
-      return (
-        <div className="space-y-4">
-             <div className="flex items-center justify-between">
-                <Skeleton className="h-8 w-48" />
-                <div className="flex items-center gap-2">
-                    <Skeleton className="h-8 w-8" />
-                    <Skeleton className="h-8 w-24" />
-                    <Skeleton className="h-8 w-8" />
-                </div>
-            </div>
-            <Skeleton className="h-64 w-full" />
-        </div>
-      )
-  }
+  useEffect(() => {
+    if (!user) return;
+    
+    const fetchAttendanceRecords = async () => {
+        setIsRecordsLoading(true);
+        const q = query(collection(db, "attendance"), where("userId", "==", user.id));
+        const snapshot = await getDocs(q);
+        const records = snapshot.docs
+          .map(doc => doc.data() as AttendanceRecord)
+          .sort((a,b) => b.time.toMillis() - a.time.toMillis());
+        setAttendanceRecords(records);
+        setIsRecordsLoading(false);
+    }
+    
+    fetchAttendanceRecords();
+  }, [user]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
-            <div />
+             <h2 className="text-xl font-semibold tracking-tight">Payment Report</h2>
             <div className="flex items-center gap-2">
                 <Button variant="outline" size="icon" onClick={() => setCurrentDate(subMonths(currentDate, 1))}>
                     <ChevronLeft className="h-4 w-4" />
@@ -119,7 +125,9 @@ export function ReportsClient() {
             </div>
         </div>
 
-        {report ? (
+        {isLoading ? (
+            <Skeleton className="h-64 w-full" />
+        ) : report ? (
              <Card>
                 <CardHeader>
                     <CardTitle>Payment Summary for {format(currentDate, 'MMMM yyyy')}</CardTitle>
@@ -166,6 +174,10 @@ export function ReportsClient() {
             </Card>
         )}
 
+        <div className="space-y-4">
+            <h2 className="text-xl font-semibold tracking-tight">Clock-in/Out History</h2>
+            <AttendanceHistoryTable records={attendanceRecords} isLoading={isRecordsLoading} />
+        </div>
     </div>
   );
 }
