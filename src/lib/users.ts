@@ -38,11 +38,14 @@ const getUsersCollection = () => collection(db, 'users');
 
 export const seedUsers = async () => {
     const usersCollection = getUsersCollection();
-    const q = query(usersCollection, limit(1));
-    const snapshot = await getDocs(q);
-    if (snapshot.empty) {
-        const batch = writeBatch(db);
-        initialUsers.forEach(userData => {
+    const existingUsersSnapshot = await getDocs(usersCollection);
+    const existingUsers = new Set(existingUsersSnapshot.docs.map(doc => doc.data().laborId));
+
+    const batch = writeBatch(db);
+    let usersAdded = false;
+
+    initialUsers.forEach(userData => {
+        if (!existingUsers.has(userData.laborId)) {
             const docRef = doc(usersCollection);
             
             let userWithId: Omit<User, 'id'> & { id: string } = { ...userData, id: docRef.id };
@@ -53,9 +56,13 @@ export const seedUsers = async () => {
                 userWithId.password = userWithId.mobile;
             }
             batch.set(docRef, userWithId);
-        });
+            usersAdded = true;
+        }
+    });
+
+    if (usersAdded) {
         await batch.commit();
-        console.log("Seeded initial users.");
+        console.log("Seeded missing initial users.");
     }
 };
 
