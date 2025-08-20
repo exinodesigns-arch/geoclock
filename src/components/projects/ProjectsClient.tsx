@@ -254,7 +254,7 @@ export function ProjectsClient({ showControls = true }: { showControls?: boolean
                     </Select>
                     <Button onClick={openAddDialog}>
                         <PlusCircle className="mr-2 h-4 w-4" />
-                        Add Project
+                        Create Project
                     </Button>
                 </div>
             </div>
@@ -375,7 +375,7 @@ export function ProjectsClient({ showControls = true }: { showControls?: boolean
                     <FormMessage /></FormItem>
                 )} />
               <div className="flex justify-end pt-4">
-                <Button type="submit">{editingWorksite ? 'Update Project' : 'Add Project'}</Button>
+                <Button type="submit">{editingWorksite ? 'Update Project' : 'Create Project'}</Button>
               </div>
             </form>
           </Form>
