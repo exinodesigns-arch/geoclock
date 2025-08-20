@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { getAuthenticatedUser, getUsers, type User } from "@/lib/users";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
@@ -10,7 +10,7 @@ import { collection, getDocs, Timestamp, query, where, doc, setDoc, orderBy } fr
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, getMonth, getYear, subMonths, addMonths, formatDistanceStrict } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, getMonth, getYear, subMonths, addMonths, formatDistanceStrict, parseISO } from "date-fns";
 import { Badge } from "../ui/badge";
 import { Skeleton } from "../ui/skeleton";
 import Image from "next/image";
@@ -67,6 +67,7 @@ export function DetailedLogsClient() {
   const [userLogs, setUserLogs] = useState<UserLog[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
   
   // State for manual attendance
@@ -84,6 +85,9 @@ export function DetailedLogsClient() {
       router.push("/dashboard");
       return;
     }
+    
+    const projectIdFromParams = searchParams.get('projectId');
+    const dateFromParams = searchParams.get('date');
 
     const fetchData = async () => {
       try {
@@ -99,6 +103,10 @@ export function DetailedLogsClient() {
 
         if (labors.length > 0) {
             setSelectedUserId(labors[0].id);
+        }
+        
+        if (dateFromParams) {
+            setCurrentDate(parseISO(dateFromParams));
         }
 
         const allRecords = recordsSnapshot.docs.map(doc => doc.data() as AttendanceRecord);
@@ -152,7 +160,7 @@ export function DetailedLogsClient() {
     };
     fetchData();
 
-  }, [router, toast]);
+  }, [router, toast, searchParams]);
 
   useEffect(() => {
     if (!selectedUserId) return;
@@ -180,11 +188,13 @@ export function DetailedLogsClient() {
 
 
   const handleAttendanceChange = (date: string, field: keyof DailyWorkDetail, value: any) => {
+    const projectIdFromParams = searchParams.get('projectId');
     setManualAttendance(prev => ({
         ...prev,
         [date]: {
             ...prev[date],
             status: prev[date]?.status || 'absent',
+            projectId: prev[date]?.projectId || projectIdFromParams || undefined,
             [field]: value,
         },
     }));
@@ -205,7 +215,7 @@ export function DetailedLogsClient() {
             year,
             attendance: manualAttendance,
         }
-        await setDoc(doc(db, "manualAttendance", docId), attendanceDoc);
+        await setDoc(doc(db, "manualAttendance", docId), attendanceDoc, { merge: true });
         toast({ title: "Success", description: "Attendance has been saved." });
     } catch (error) {
         console.error("Error saving attendance:", error);
@@ -219,6 +229,7 @@ export function DetailedLogsClient() {
       const monthStart = startOfMonth(currentDate);
       const monthEnd = endOfMonth(currentDate);
       const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
+      const projectIdFromParams = searchParams.get('projectId');
       
       const userClockedInDays = new Set<string>();
       if(selectedUserId) {
@@ -234,7 +245,7 @@ export function DetailedLogsClient() {
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4">
             {days.map(day => {
                 const dateStr = format(day, 'yyyy-MM-dd');
-                const dayDetail = manualAttendance[dateStr] || { status: 'absent' };
+                const dayDetail = manualAttendance[dateStr] || { status: 'absent', projectId: projectIdFromParams || '' };
                 const attendanceStatus = dayDetail.status;
                 const hasClockIn = userClockedInDays.has(dateStr);
                 
@@ -311,7 +322,7 @@ export function DetailedLogsClient() {
   return (
     <Card>
       <CardContent className="p-4 sm:p-6">
-        <Tabs defaultValue="logs">
+        <Tabs defaultValue={searchParams.get('projectId') ? "manual" : "logs"}>
           <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3">
             <TabsTrigger value="logs">Attendance Log</TabsTrigger>
             <TabsTrigger value="manual">Manual Attendance</TabsTrigger>

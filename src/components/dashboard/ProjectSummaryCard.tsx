@@ -10,10 +10,13 @@ import { collection, query, where, getDocs, Timestamp } from "firebase/firestore
 import { format, isSameDay, formatDistanceStrict } from "date-fns";
 import { getUsers } from "@/lib/users";
 import Image from "next/image";
-import { Power, PowerOff, IndianRupee, Truck, Receipt, Camera, Clock, ListTodo, Wrench, DollarSign } from "lucide-react";
+import { Power, PowerOff, IndianRupee, Truck, Receipt, Camera, Clock, ListTodo, Wrench, DollarSign, PlusCircle } from "lucide-react";
 import { Button } from "../ui/button";
 import { ScrollArea, ScrollBar } from "../ui/scroll-area";
 import Link from "next/link";
+import type { MaterialReceived } from "@/lib/materials";
+import type { DailyExpense } from "@/lib/expenses";
+
 
 // --- Data Types ---
 type AttendanceRecord = {
@@ -54,23 +57,6 @@ type MonthlyAttendance = {
     attendance: ManualAttendance;
 };
 
-type MaterialReceived = {
-    id: string;
-    projectId: string;
-    materialName: string;
-    quantity: number;
-    unit: string;
-    receivedAt: Timestamp;
-};
-
-type DailyExpense = {
-    id: string;
-    projectId: string;
-    description: string;
-    amount: number;
-    expenseDate: Timestamp;
-};
-
 type GalleryItem = {
     id: string;
     imageUrl: string;
@@ -100,6 +86,8 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
     const [expenses, setExpenses] = useState<DailyExpense[]>([]);
     const [photos, setPhotos] = useState<CombinedPhoto[]>([]);
     const [isLoading, setIsLoading] = useState(true);
+    
+    const dateQueryParam = format(selectedDate, 'yyyy-MM-dd');
 
     useEffect(() => {
         const fetchDailyData = async () => {
@@ -310,20 +298,20 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
              <CardFooter className="border-t pt-4 px-4 pb-4">
                 <div className="flex justify-between items-center w-full gap-2">
                     <Button asChild variant="outline" size="sm" className="flex-1">
-                        <Link href="/detailed-logs">
-                            <ListTodo className="mr-2 h-4 w-4" />
+                        <Link href={`/detailed-logs?projectId=${worksite.id}&date=${dateQueryParam}`}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
                             Work List
                         </Link>
                     </Button>
                     <Button asChild variant="outline" size="sm" className="flex-1">
-                        <Link href="/materials">
-                            <Wrench className="mr-2 h-4 w-4" />
+                        <Link href={`/materials?projectId=${worksite.id}&date=${dateQueryParam}`}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
                             Materials
                         </Link>
                     </Button>
                      <Button asChild variant="outline" size="sm" className="flex-1">
-                        <Link href="/expenses">
-                           <DollarSign className="mr-2 h-4 w-4" />
+                        <Link href={`/expenses?projectId=${worksite.id}&date=${dateQueryParam}`}>
+                           <PlusCircle className="mr-2 h-4 w-4" />
                             Expenses
                         </Link>
                     </Button>
