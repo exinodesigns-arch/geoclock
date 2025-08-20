@@ -6,15 +6,12 @@ type LogoProps = {
 
 export function Logo({ className }: LogoProps) {
   return (
-    <div className={className}>
       <Image
         src="/logo.png"
         alt="Logo"
         width={64}
         height={64}
-        className="h-full w-full object-contain"
-        priority
+        className={className}
       />
-    </div>
   );
 }
