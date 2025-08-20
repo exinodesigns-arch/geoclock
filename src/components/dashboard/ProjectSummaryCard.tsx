@@ -245,8 +245,8 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
                             <div className="space-y-2">
                                 {labor.length > 0 ? (
                                     <div className="text-sm space-y-2">
-                                        {labor.slice(0, 3).map(l => (
-                                            <div key={l.name} className="flex justify-between items-center">
+                                        {labor.slice(0, 3).map((l, index) => (
+                                            <div key={`${l.name}-${l.clockIn?.seconds ?? index}`} className="flex justify-between items-center">
                                                 <div className="flex items-center gap-2">
                                                     <Button variant="ghost" className="h-auto w-auto p-0" onClick={() => l.photo && onImageClick(l.photo)} disabled={!l.photo}>
                                                         <Image src={l.photo || `https://placehold.co/40x40.png`} alt={`Photo of ${l.name}`} width={24} height={24} className="rounded-full border object-cover"/>
