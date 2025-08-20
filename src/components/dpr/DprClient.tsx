@@ -16,10 +16,11 @@ import { format, parseISO, isSameDay, subDays, addDays } from 'date-fns';
 import { Skeleton } from '../ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Popover, PopoverTrigger, PopoverContent } from '../ui/popover';
-import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Camera, User as UserIcon, Calendar, LogIn, LogOut, Clock, Wrench, IndianRupee, Truck, Receipt } from 'lucide-react';
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, Camera, User as UserIcon, Calendar, LogIn, LogOut, Clock, Wrench, IndianRupee, Truck, Receipt, PlusCircle } from 'lucide-react';
 import { Calendar as CalendarPicker } from '../ui/calendar';
 import Image from 'next/image';
 import { ScrollArea, ScrollBar } from '../ui/scroll-area';
+import Link from 'next/link';
 
 // --- Data Types ---
 type AttendanceRecord = { userId: string; status: "Clocked In" | "Clocked Out"; time: Timestamp; photo: string | null; worksiteName: string; };
@@ -161,39 +162,60 @@ export function DprClient() {
       setSelectedProjectId(projectId);
       router.push(`/dpr?projectId=${projectId}&date=${format(selectedDate, 'yyyy-MM-dd')}`);
   }
+  
+  const dateQueryParam = format(selectedDate, 'yyyy-MM-dd');
 
   return (
     <div className="space-y-6">
         {/* --- Filters --- */}
         <Card>
-            <CardContent className="p-4 flex flex-wrap items-center justify-between gap-4">
-                 <Select onValueChange={handleProjectChange} value={selectedProjectId || ''} disabled={worksites.length === 0}>
-                    <SelectTrigger className="w-full sm:w-[280px]">
-                        <SelectValue placeholder="Select a project..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {worksites.map(site => (
-                            <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-                <div className="flex items-center gap-2">
-                    <Button variant="outline" size="icon" onClick={() => handleDateChange(subDays(selectedDate, 1))}>
-                        <ChevronLeft className="h-4 w-4" />
+            <CardContent className="p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <Select onValueChange={handleProjectChange} value={selectedProjectId || ''} disabled={worksites.length === 0}>
+                        <SelectTrigger className="w-full sm:w-[280px]">
+                            <SelectValue placeholder="Select a project..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {worksites.map(site => (
+                                <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" size="icon" onClick={() => handleDateChange(subDays(selectedDate, 1))}>
+                            <ChevronLeft className="h-4 w-4" />
+                        </Button>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button variant="outline" className="w-[240px] justify-start text-left font-normal">
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {format(selectedDate, "PPP")}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                                <CalendarPicker mode="single" selected={selectedDate} onSelect={handleDateChange} initialFocus disabled={(d) => d > new Date()} />
+                            </PopoverContent>
+                        </Popover>
+                        <Button variant="outline" size="icon" onClick={() => handleDateChange(addDays(selectedDate, 1))}>
+                            <ChevronRight className="h-4 w-4" />
+                        </Button>
+                    </div>
+                </div>
+                <div className="border-t mt-4 pt-4 flex flex-wrap gap-2">
+                    <Button asChild size="sm">
+                        <Link href={`/detailed-logs?projectId=${selectedProjectId}&date=${dateQueryParam}`}>
+                            <PlusCircle className="mr-2 h-4 w-4" /> Create Work List
+                        </Link>
                     </Button>
-                    <Popover>
-                        <PopoverTrigger asChild>
-                            <Button variant="outline" className="w-[240px] justify-start text-left font-normal">
-                                <CalendarIcon className="mr-2 h-4 w-4" />
-                                {format(selectedDate, "PPP")}
-                            </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0">
-                            <CalendarPicker mode="single" selected={selectedDate} onSelect={handleDateChange} initialFocus disabled={(d) => d > new Date()} />
-                        </PopoverContent>
-                    </Popover>
-                    <Button variant="outline" size="icon" onClick={() => handleDateChange(addDays(selectedDate, 1))}>
-                        <ChevronRight className="h-4 w-4" />
+                    <Button asChild size="sm">
+                        <Link href={`/materials?projectId=${selectedProjectId}&date=${dateQueryParam}`}>
+                            <PlusCircle className="mr-2 h-4 w-4" /> Create Materials
+                        </Link>
+                    </Button>
+                    <Button asChild size="sm">
+                        <Link href={`/expenses?projectId=${selectedProjectId}&date=${dateQueryParam}`}>
+                            <PlusCircle className="mr-2 h-4 w-4" /> Create Expense
+                        </Link>
                     </Button>
                 </div>
             </CardContent>
@@ -293,3 +315,5 @@ function InfoCard({ icon, title, children }: { icon: React.ReactNode, title: str
         </Card>
     );
 }
+
+    
