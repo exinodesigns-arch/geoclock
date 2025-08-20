@@ -7,9 +7,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { LogIn, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
+import { LogIn, LogOut, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import Image from "next/image";
-import { format, getMonth, getYear, subMonths, addMonths } from "date-fns";
+import { format, getMonth, getYear, subMonths, addMonths, formatDistanceStrict } from "date-fns";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, Timestamp } from 'firebase/firestore';
 import type { User } from "@/lib/users";
@@ -17,7 +17,6 @@ import { getUsers } from "@/lib/users";
 import { Skeleton } from "../ui/skeleton";
 import { Button } from "../ui/button";
 
-// Types from other components - ideally these would be in a central types file
 type AttendanceRecord = {
     userId: string;
     status: "Clocked In" | "Clocked Out";
@@ -26,7 +25,13 @@ type AttendanceRecord = {
     worksiteName: string;
 };
 
-type FullActivity = AttendanceRecord & { user: User; workDescription?: string; };
+type WorkSession = {
+  user: User;
+  clockIn: AttendanceRecord;
+  clockOut?: AttendanceRecord;
+  duration: string;
+  workDescription?: string;
+};
 
 type DailyWorkDetail = {
     status: 'present' | 'absent' | 'half-day';
@@ -63,7 +68,7 @@ export function ProjectDetails({ project }: ProjectDetailsProps) {
 
 
 function ActivityFeed({ project }: { project: Worksite }) {
-    const [activities, setActivities] = useState<FullActivity[]>([]);
+    const [workSessions, setWorkSessions] = useState<WorkSession[]>([]);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
@@ -87,27 +92,45 @@ function ActivityFeed({ project }: { project: Worksite }) {
                         }
                     });
                 });
+                
+                const allActivities = attendanceSnapshot.docs
+                    .map(doc => doc.data() as AttendanceRecord)
+                    .sort((a,b) => a.time.toMillis() - b.time.toMillis());
 
-                const fullActivities: FullActivity[] = [];
-                attendanceSnapshot.forEach(doc => {
-                    const record = doc.data() as AttendanceRecord;
-                    const user = usersMap.get(record.userId);
-                    if (user) {
-                        const dateStr = format(record.time.toDate(), 'yyyy-MM-dd');
-                        const workDescription = manualAttendanceMap.get(`${user.id}-${dateStr}`);
-                        
-                        fullActivities.push({
-                            ...record,
-                            user,
-                            workDescription,
-                        });
+                const sessionsByUser = new Map<string, { ins: AttendanceRecord[], outs: AttendanceRecord[]}>();
+
+                allActivities.forEach(record => {
+                    if (!sessionsByUser.has(record.userId)) {
+                        sessionsByUser.set(record.userId, { ins: [], outs: [] });
+                    }
+                    if (record.status === 'Clocked In') {
+                        sessionsByUser.get(record.userId)!.ins.push(record);
+                    } else {
+                        sessionsByUser.get(record.userId)!.outs.push(record);
                     }
                 });
                 
-                // Sort activities by time on the client side
-                fullActivities.sort((a, b) => b.time.toMillis() - a.time.toMillis());
+                const pairedSessions: WorkSession[] = [];
+                sessionsByUser.forEach(({ ins, outs }, userId) => {
+                    const user = usersMap.get(userId);
+                    if (!user) return;
 
-                setActivities(fullActivities);
+                    ins.forEach((clockIn, i) => {
+                        const clockOut = outs[i];
+                        const duration = clockOut 
+                            ? formatDistanceStrict(clockOut.time.toDate(), clockIn.time.toDate())
+                            : "Active";
+                        
+                        const dateStr = format(clockIn.time.toDate(), 'yyyy-MM-dd');
+                        const workDescription = manualAttendanceMap.get(`${user.id}-${dateStr}`);
+
+                        pairedSessions.push({ user, clockIn, clockOut, duration, workDescription });
+                    });
+                });
+                
+                pairedSessions.sort((a, b) => b.clockIn.time.toMillis() - a.clockIn.time.toMillis());
+                setWorkSessions(pairedSessions);
+
             } catch (error) {
                 console.error("Error fetching project activity:", error);
             } finally {
@@ -134,38 +157,39 @@ function ActivityFeed({ project }: { project: Worksite }) {
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Laborer</TableHead>
-                                <TableHead>Event</TableHead>
-                                <TableHead>Date & Time</TableHead>
+                                <TableHead>Clock In</TableHead>
+                                <TableHead>Clock Out</TableHead>
+                                <TableHead>Duration</TableHead>
                                 <TableHead>Work List</TableHead>
-                                <TableHead className="text-center">Photo</TableHead>
                             </TableRow>
                         </TableHeader>
                          <TableBody>
-                            {activities.length > 0 ? activities.map((activity, index) => (
+                            {workSessions.length > 0 ? workSessions.map((session, index) => (
                                 <TableRow key={index}>
-                                    <TableCell className="font-medium">{activity.user.name}</TableCell>
+                                    <TableCell className="font-medium">{session.user.name}</TableCell>
                                     <TableCell>
-                                        <Badge
-                                            variant={activity.status === 'Clocked In' ? 'default' : 'destructive'}
-                                            className={`ml-2 ${activity.status === 'Clocked In' ? 'bg-green-600' : ''}`}
-                                        >
-                                            {activity.status === 'Clocked In' ? <LogIn className="mr-1 h-3 w-3"/> : <LogOut className="mr-1 h-3 w-3"/>}
-                                            {activity.status}
-                                        </Badge>
+                                        <div className="flex items-center gap-2">
+                                            {session.clockIn.photo && <Image src={session.clockIn.photo} alt="Clock in" width={32} height={32} className="rounded-full border" />}
+                                            <span>{format(session.clockIn.time.toDate(), "p")}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        {session.clockOut ? (
+                                            <div className="flex items-center gap-2">
+                                                {session.clockOut.photo && <Image src={session.clockOut.photo} alt="Clock out" width={32} height={32} className="rounded-full border" />}
+                                                <span>{format(session.clockOut.time.toDate(), "p")}</span>
+                                            </div>
+                                        ) : (
+                                            <Badge variant="default" className="bg-green-600">Active</Badge>
+                                        )}
                                     </TableCell>
                                      <TableCell>
-                                        {format(activity.time.toDate(), "PPP p")}
+                                        <div className="flex items-center gap-2 text-muted-foreground">
+                                            <Clock className="h-4 w-4" />
+                                            <span>{session.duration}</span>
+                                        </div>
                                     </TableCell>
-                                     <TableCell className="text-xs max-w-[200px] truncate">{activity.workDescription || 'N/A'}</TableCell>
-                                     <TableCell className="text-center">
-                                         <Image
-                                            src={activity.photo || `https://placehold.co/40x40.png`}
-                                            alt={`Photo of ${activity.user.name}`}
-                                            width={40}
-                                            height={40}
-                                            className="rounded-full border object-cover mx-auto"
-                                        />
-                                     </TableCell>
+                                    <TableCell className="text-xs max-w-[200px] truncate">{session.workDescription || 'N/A'}</TableCell>
                                 </TableRow>
                             )) : (
                                 <TableRow>
@@ -200,7 +224,6 @@ function LaborReport({ project }: { project: Worksite }) {
                 
                 const attendanceData = attendanceSnapshot.docs.map(d => d.data() as MonthlyAttendance);
                 
-                // Filter users who worked on this project this month
                 const projectLaborIds = new Set<string>();
                 attendanceData.forEach(att => {
                     Object.values(att.attendance).forEach(details => {
@@ -228,7 +251,6 @@ function LaborReport({ project }: { project: Worksite }) {
         let totalOt = 0;
         
         if(userAttendance) {
-            // Only count days/OT if worked on this specific project
             for (const dailyWork of Object.values(userAttendance.attendance)) {
                 if (dailyWork.projectId === project.id) {
                      if (dailyWork.status === 'present') totalDays += 1;
@@ -281,7 +303,7 @@ function LaborReport({ project }: { project: Worksite }) {
                         <TableBody>
                            {laborData.length > 0 ? laborData.map(user => {
                                const { totalDays, wagePay, otHours, otPay, grossPay } = calculateReport(user);
-                               if (totalDays === 0) return null; // Don't show laborers who didn't work on this project this month
+                               if (totalDays === 0) return null;
                                return (
                                    <TableRow key={user.id}>
                                        <TableCell className="font-medium">{user.name}</TableCell>

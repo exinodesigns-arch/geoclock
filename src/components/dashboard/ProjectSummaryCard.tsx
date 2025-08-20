@@ -7,20 +7,31 @@ import { Skeleton } from "../ui/skeleton";
 import type { Worksite } from "@/lib/worksites";
 import { db } from "@/lib/firebase";
 import { collection, query, where, getDocs, Timestamp } from "firebase/firestore";
-import { format, isSameDay } from "date-fns";
+import { format, isSameDay, formatDistanceStrict } from "date-fns";
 import { getUsers } from "@/lib/users";
 import Image from "next/image";
-import { Power, PowerOff, IndianRupee, Truck, Receipt, Camera } from "lucide-react";
+import { Power, PowerOff, IndianRupee, Truck, Receipt, Camera, Clock } from "lucide-react";
 import { Button } from "../ui/button";
 import { ScrollArea, ScrollBar } from "../ui/scroll-area";
 
 // --- Data Types ---
-type LaborActivity = {
-    name: string;
+type AttendanceRecord = {
+    userId: string;
     status: "Clocked In" | "Clocked Out";
     time: Timestamp;
     photo: string | null;
+    worksiteName: string;
 };
+
+type LaborActivity = {
+    name: string;
+    photo: string | null;
+    clockIn?: Timestamp;
+    clockOut?: Timestamp;
+    duration?: string;
+    status: 'Active' | 'Completed';
+};
+
 
 type WorkListItem = {
     userName: string;
@@ -93,7 +104,6 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
         const fetchDailyData = async () => {
             setIsLoading(true);
             try {
-                // Fetch all required data in parallel
                 const [users, attendanceSnapshot, manualAttendanceSnapshot, materialsSnapshot, expensesSnapshot, gallerySnapshot] = await Promise.all([
                     getUsers(),
                     getDocs(query(collection(db, "attendance"), where("worksiteName", "==", worksite.name))),
@@ -105,40 +115,53 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
                 const usersMap = new Map(users.map(u => [u.id, u]));
 
                 const dateStr = format(selectedDate, 'yyyy-MM-dd');
-                const dayStart = new Date(selectedDate.setHours(0, 0, 0, 0));
-                const dayEnd = new Date(selectedDate.setHours(23, 59, 59, 999));
 
                 // Process Attendance & Labor
-                const dailyAttendance = attendanceSnapshot.docs
-                    .map(doc => doc.data() as any)
-                    .filter(rec => isSameDay(rec.time.toDate(), selectedDate));
+                const dailyAttendanceRecords = attendanceSnapshot.docs
+                    .map(doc => doc.data() as AttendanceRecord)
+                    .filter(rec => isSameDay(rec.time.toDate(), selectedDate))
+                    .sort((a,b) => a.time.toMillis() - b.time.toMillis());
                 
-                const latestLaborActivity = new Map<string, LaborActivity>();
-                const dailyPhotos: CombinedPhoto[] = [];
+                const laborSessions = new Map<string, { ins: AttendanceRecord[], outs: AttendanceRecord[] }>();
+                dailyAttendanceRecords.forEach(rec => {
+                    if(!laborSessions.has(rec.userId)) laborSessions.set(rec.userId, {ins: [], outs: []});
+                    if(rec.status === 'Clocked In') laborSessions.get(rec.userId)!.ins.push(rec);
+                    else laborSessions.get(rec.userId)!.outs.push(rec);
+                });
 
-                dailyAttendance.forEach(rec => {
-                    const userName = usersMap.get(rec.userId)?.name;
-                    if(userName) {
-                        const existing = latestLaborActivity.get(rec.userId);
-                        if (!existing || rec.time.toMillis() > existing.time.toMillis()) {
-                             latestLaborActivity.set(rec.userId, { name: userName, status: rec.status, time: rec.time, photo: rec.photo });
-                        }
-                    }
-                    if (rec.photo) {
-                        dailyPhotos.push({ url: rec.photo, time: rec.time, type: 'attendance' });
+                const laborActivities: LaborActivity[] = [];
+                laborSessions.forEach((sessions, userId) => {
+                    const user = usersMap.get(userId);
+                    if(!user) return;
+
+                    for(let i=0; i<sessions.ins.length; i++) {
+                        const clockIn = sessions.ins[i];
+                        const clockOut = sessions.outs[i]; // Simple pairing
+                        laborActivities.push({
+                            name: user.name,
+                            photo: clockIn.photo,
+                            clockIn: clockIn.time,
+                            clockOut: clockOut?.time,
+                            duration: clockOut ? formatDistanceStrict(clockOut.time.toDate(), clockIn.time.toDate()) : 'Active',
+                            status: clockOut ? 'Completed' : 'Active'
+                        });
                     }
                 });
-                setLabor(Array.from(latestLaborActivity.values()).sort((a,b) => b.time.toMillis() - a.time.toMillis()));
+                 setLabor(laborActivities.sort((a,b) => (b.clockIn?.toMillis() ?? 0) - (a.clockIn?.toMillis() ?? 0)));
 
-                // Process Gallery Photos
+                // Process Photos
+                const dailyPhotos: CombinedPhoto[] = dailyAttendanceRecords.map(rec => ({
+                    url: rec.photo!,
+                    time: rec.time,
+                    type: 'attendance',
+                })).filter(p => p.url);
+
                 const dailyGalleryPhotos = gallerySnapshot.docs
                     .map(doc => ({id: doc.id, ...doc.data()} as GalleryItem))
                     .filter(item => isSameDay(item.uploadedAt.toDate(), selectedDate))
                     .map(item => ({ url: item.imageUrl, time: item.uploadedAt, type: 'gallery' as const }));
-
-                const combinedPhotos = [...dailyPhotos, ...dailyGalleryPhotos].sort((a, b) => b.time.toMillis() - a.time.toMillis());
-                setPhotos(combinedPhotos);
-
+                
+                setPhotos([...dailyPhotos, ...dailyGalleryPhotos].sort((a, b) => b.time.toMillis() - a.time.toMillis()));
 
                 // Process Worklist and Labor Cost from Manual Attendance
                 const dailyWorklist: WorkListItem[] = [];
@@ -184,7 +207,7 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
     }, [worksite, selectedDate]);
 
     if (isLoading) {
-        return <Skeleton className="h-[28rem] w-full" />;
+        return <Skeleton className="h-[32rem] w-full" />;
     }
 
     return (
@@ -230,11 +253,14 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
                                                     </Button>
                                                     <span className="truncate">{l.name}</span>
                                                 </div>
-                                                {l.status === 'Clocked In' ? (
-                                                    <Power className="h-5 w-5 text-green-600 shrink-0" title="On Duty" />
+                                                <div className="flex items-center gap-1.5 shrink-0">
+                                                {l.status === 'Active' ? (
+                                                    <Power className="h-5 w-5 text-green-600" title="Active" />
                                                 ) : (
-                                                    <PowerOff className="h-5 w-5 text-muted-foreground shrink-0" title="Off Duty" />
+                                                    <PowerOff className="h-5 w-5 text-muted-foreground" title="Completed" />
                                                 )}
+                                                <span className="text-xs text-muted-foreground">{l.clockIn ? format(l.clockIn.toDate(), 'p') : ''}</span>
+                                                </div>
                                             </div>
                                         ))}
                                         {labor.length > 3 && <p className="text-xs text-muted-foreground mt-1">+ {labor.length - 3} more</p>}
@@ -243,8 +269,8 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
                                     <p className="text-sm text-muted-foreground">No labor activity.</p>
                                 )}
                             </div>
-                            <div className="space-y-2">
-                                <div className="flex items-center gap-1.5 text-xl font-bold">
+                            <div className="space-y-2 text-right">
+                                <div className="flex items-center justify-end gap-1.5 text-xl font-bold">
                                     <IndianRupee className="h-5 w-5 text-muted-foreground" />
                                     <span>{totalLaborCost.toFixed(2)}</span>
                                 </div>
