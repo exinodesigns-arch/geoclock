@@ -7,7 +7,7 @@ import type { User } from "@/lib/users";
 import { Skeleton } from "../ui/skeleton";
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "../ui/card";
 import { db, storage } from "@/lib/firebase";
-import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp } from 'firebase/firestore';
+import { collection, addDoc, query, where, getDocs, serverTimestamp, Timestamp, orderBy } from 'firebase/firestore';
 import { ref, uploadString, getDownloadURL } from "firebase/storage";
 import { LocationSelector } from "./LocationSelector";
 import { Button } from "../ui/button";
@@ -18,7 +18,7 @@ import { PaymentSummaryCard } from "./PaymentSummaryCard";
 import { ProjectSummaryCard } from "./ProjectSummaryCard";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { format } from "date-fns";
+import { format, isSameDay } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import Image from "next/image";
 
@@ -40,6 +40,7 @@ type DashboardClientProps = {
 export default function DashboardClient({ user }: DashboardClientProps) {
   const [isLoading, setIsLoading] = useState(true);
   const [worksites, setWorksites] = useState<Worksite[]>([]);
+  const [sortedWorksites, setSortedWorksites] = useState<Worksite[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [attendanceStatus, setAttendanceStatus] = useState<AttendanceStatus>("Clocked Out");
   const [clockInTime, setClockInTime] = useState<number | null>(null);
@@ -135,6 +136,40 @@ export default function DashboardClient({ user }: DashboardClientProps) {
     fetchInitialData();
   }, [user]);
 
+  useEffect(() => {
+    if (user.role === 'labor' || worksites.length === 0) {
+      setSortedWorksites(worksites);
+      return;
+    };
+    
+    const sortWorksitesByActivity = async () => {
+        const attendanceSnapshot = await getDocs(query(collection(db, "attendance"), orderBy("time", "desc")));
+        const attendanceRecords = attendanceSnapshot.docs
+            .map(doc => doc.data() as AttendanceRecord)
+            .filter(rec => isSameDay(rec.time.toDate(), selectedDate));
+
+        const latestActivityMap = new Map<string, number>();
+        
+        attendanceRecords.forEach(record => {
+            const project = worksites.find(s => s.name === record.worksiteName);
+            if (project && !latestActivityMap.has(project.id) && record.status === 'Clocked In') {
+                latestActivityMap.set(project.id, record.time.toMillis());
+            }
+        });
+
+        const sorted = [...worksites].sort((a, b) => {
+            const lastActivityA = latestActivityMap.get(a.id) || 0;
+            const lastActivityB = latestActivityMap.get(b.id) || 0;
+            return lastActivityB - lastActivityA;
+        });
+
+        setSortedWorksites(sorted);
+    };
+
+    sortWorksitesByActivity();
+    
+  }, [worksites, selectedDate, user.role]);
+
 
   if (isLoading && user.role === 'labor') {
     return (
@@ -221,9 +256,9 @@ export default function DashboardClient({ user }: DashboardClientProps) {
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                       {[...Array(3)].map((_, i) => <Skeleton key={i} className="h-64 w-full" />)}
                   </div>
-              ) : worksites.length > 0 ? (
+              ) : sortedWorksites.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {worksites.map(site => (
+                    {sortedWorksites.map(site => (
                         <ProjectSummaryCard 
                             key={site.id} 
                             worksite={site} 
