@@ -18,7 +18,6 @@ export type User = {
 
 const initialUsers: Omit<User, 'id'>[] = [
     { laborId: 'admin', mobile: '1234567890', password: 'password', role: 'admin', name: 'Admin User' },
-    { laborId: 'engineer', mobile: '1234567891', password: 'password', role: 'site-engineer', name: 'Site Engineer'},
     { laborId: 'shashikumar', mobile: '9902346580', password: 'password', role: 'site-engineer', name: 'Shashikumar'},
     { name: 'murshid', mobile: '6362019645', role: 'labor', wage: 1050, laborId: 'murshid', password: '6362019645', advance: 0 },
     { name: 'Mohabul', mobile: '6901083480', role: 'labor', wage: 700, laborId: 'Mohabul', password: '6901083480', advance: 0 },
