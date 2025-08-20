@@ -134,6 +134,12 @@ export function DetailedLogsClient() {
 
             return { user, sessions: pairedSessions };
         });
+        
+        logs.sort((a, b) => {
+            const lastA = a.sessions[0]?.clockIn.time.toMillis() || 0;
+            const lastB = b.sessions[0]?.clockIn.time.toMillis() || 0;
+            return lastB - lastA;
+        });
 
         setUserLogs(logs);
 

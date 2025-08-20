@@ -170,7 +170,7 @@ function ActivityFeed({ project }: { project: Worksite }) {
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             {session.clockIn.photo && <Image src={session.clockIn.photo} alt="Clock in" width={32} height={32} className="rounded-full border" />}
-                                            <span>{format(session.clockIn.time.toDate(), "p")}</span>
+                                            <span>{format(session.clockIn.time.toDate(), "PPP p")}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell>
@@ -224,17 +224,28 @@ function LaborReport({ project }: { project: Worksite }) {
                 
                 const attendanceData = attendanceSnapshot.docs.map(d => d.data() as MonthlyAttendance);
                 
-                const projectLaborIds = new Set<string>();
+                const projectLabor = new Map<string, number>(); // userId -> latest timestamp
                 attendanceData.forEach(att => {
-                    Object.values(att.attendance).forEach(details => {
+                    Object.entries(att.attendance).forEach(([dateStr, details]) => {
                         if (details.projectId === project.id) {
-                            projectLaborIds.add(att.userId);
+                            const currentTimestamp = new Date(dateStr).getTime();
+                            const latestTimestamp = projectLabor.get(att.userId) || 0;
+                            if (currentTimestamp > latestTimestamp) {
+                                projectLabor.set(att.userId, currentTimestamp);
+                            }
                         }
                     });
                 });
 
+                const sortedLaborIds = Array.from(projectLabor.entries())
+                    .sort((a, b) => b[1] - a[1])
+                    .map(entry => entry[0]);
+
                 setMonthlyAttendance(attendanceData);
-                setLaborData(allUsers.filter(u => u.role === 'labor' && projectLaborIds.has(u.id)));
+                setLaborData(
+                    allUsers.filter(u => u.role === 'labor' && projectLabor.has(u.id))
+                           .sort((a, b) => sortedLaborIds.indexOf(a.id) - sortedLaborIds.indexOf(b.id))
+                );
 
             } catch (error) {
                 console.error("Error fetching labor report data:", error);

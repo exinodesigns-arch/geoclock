@@ -28,6 +28,9 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select";
 import { ProjectDetails } from "./ProjectDetails";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { db } from "@/lib/firebase";
+import { collection, getDocs, query, orderBy, Timestamp } from 'firebase/firestore';
+
 
 const worksiteFormSchema = z.object({
   name: z.string().min(1, "Name is required"),
@@ -40,6 +43,15 @@ const worksiteFormSchema = z.object({
 });
 
 type WorksiteFormData = z.infer<typeof worksiteFormSchema>;
+
+type AttendanceRecord = {
+    userId: string;
+    status: "Clocked In" | "Clocked Out";
+    time: Timestamp;
+    photo: string | null;
+    worksiteName: string;
+};
+
 
 const SummaryCard = ({ title, value, iconColor }: { title: string, value: number, iconColor: string }) => (
     <Card>
@@ -90,13 +102,40 @@ export function ProjectsClient({ showControls = true }: { showControls?: boolean
   }, [router, toast]);
   
   useEffect(() => {
-    const fetchWorksites = async () => {
+    const fetchWorksitesAndSort = async () => {
         setIsLoading(true);
-        const sites = await getWorksites();
-        setWorksites(sites);
-        setIsLoading(false);
+        try {
+            const [sites, attendanceSnapshot] = await Promise.all([
+                getWorksites(),
+                getDocs(query(collection(db, "attendance"), orderBy("time", "desc")))
+            ]);
+
+            const attendanceRecords = attendanceSnapshot.docs.map(doc => doc.data() as AttendanceRecord);
+            
+            const latestActivityMap = new Map<string, number>();
+            attendanceRecords.forEach(record => {
+                const project = sites.find(s => s.name === record.worksiteName);
+                if (project && !latestActivityMap.has(project.id)) {
+                    latestActivityMap.set(project.id, record.time.toMillis());
+                }
+            });
+            
+            sites.sort((a, b) => {
+                const lastActivityA = latestActivityMap.get(a.id) || 0;
+                const lastActivityB = latestActivityMap.get(b.id) || 0;
+                return lastActivityB - lastActivityA;
+            });
+            
+            setWorksites(sites);
+        } catch (error) {
+            console.error("Error fetching or sorting worksites:", error);
+            toast({ variant: "destructive", title: "Error", description: "Could not load project data." });
+            setWorksites(await getWorksites()); // fallback to unsorted
+        } finally {
+            setIsLoading(false);
+        }
     }
-    fetchWorksites();
+    fetchWorksitesAndSort();
   }, []);
 
   useEffect(() => {
