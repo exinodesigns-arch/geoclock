@@ -39,13 +39,13 @@ const getUsersCollection = () => collection(db, 'users');
 export const seedUsers = async () => {
     const usersCollection = getUsersCollection();
     const existingUsersSnapshot = await getDocs(usersCollection);
-    const existingUsers = new Set(existingUsersSnapshot.docs.map(doc => doc.data().laborId));
+    const existingUsers = new Set(existingUsersSnapshot.docs.map(doc => doc.data().laborId.toLowerCase()));
 
     const batch = writeBatch(db);
     let usersAdded = false;
 
     initialUsers.forEach(userData => {
-        if (!existingUsers.has(userData.laborId)) {
+        if (!existingUsers.has(userData.laborId.toLowerCase())) {
             const docRef = doc(usersCollection);
             
             let userWithId: Omit<User, 'id'> & { id: string } = { ...userData, id: docRef.id };
