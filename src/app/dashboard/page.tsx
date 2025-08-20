@@ -3,7 +3,7 @@
 
 import { Logo } from "@/components/icons/Logo";
 import { Button } from "@/components/ui/button";
-import { FileText, LogOut, Briefcase, Camera, ListChecks, Landmark, Construction, DollarSign, BookCheck } from "lucide-react";
+import { FileText, LogOut, Briefcase, Camera, ListChecks, Landmark, Construction, DollarSign, BookCheck, Archive } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import DashboardClient from "@/components/dashboard/DashboardClient";
@@ -110,6 +110,12 @@ export default function DashboardPage({
                         <Construction className="mr-2 h-4 w-4" />
                         Materials
                     </Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/stock">
+                      <Archive className="mr-2 h-4 w-4" />
+                      Stock
+                  </Link>
                 </Button>
                  <Button asChild variant="outline" size="sm">
                     <Link href="/expenses">
