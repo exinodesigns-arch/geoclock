@@ -135,8 +135,10 @@ export function ProjectsClient({ showControls = true }: { showControls?: boolean
             setIsLoading(false);
         }
     }
-    fetchWorksitesAndSort();
-  }, []);
+    if (user) {
+      fetchWorksitesAndSort();
+    }
+  }, [user, toast]);
 
   useEffect(() => {
     let filtered = worksites;
@@ -341,24 +343,24 @@ export function ProjectsClient({ showControls = true }: { showControls?: boolean
           <Form {...form}>
             <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4 py-4">
                 <FormField control={form.control} name="name" render={({ field }) => (
-                    <FormItem><FormLabel>Project Name</FormLabel><FormControl><Input placeholder="e.g. Downtown Site" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Project Name</FormLabel><FormControl><Input placeholder="e.g. Downtown Site" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="location" render={({ field }) => (
-                    <FormItem><FormLabel>Location</FormLabel><FormControl><Input placeholder="e.g. Kengeri, Bangalore" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Location</FormLabel><FormControl><Input placeholder="e.g. Kengeri, Bangalore" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <div className="grid grid-cols-2 gap-4">
                     <FormField control={form.control} name="latitude" render={({ field }) => (
-                        <FormItem><FormLabel>Latitude</FormLabel><FormControl><Input type="number" placeholder="e.g. 34.0522" {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormItem><FormLabel>Latitude</FormLabel><FormControl><Input type="number" placeholder="e.g. 34.0522" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
                     )} />
                     <FormField control={form.control} name="longitude" render={({ field }) => (
-                        <FormItem><FormLabel>Longitude</FormLabel><FormControl><Input type="number" placeholder="e.g. -118.2437" {...field} /></FormControl><FormMessage /></FormItem>
+                        <FormItem><FormLabel>Longitude</FormLabel><FormControl><Input type="number" placeholder="e.g. -118.2437" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
                     )} />
                 </div>
                  <FormField control={form.control} name="radius" render={({ field }) => (
-                    <FormItem><FormLabel>Geofence Radius (meters)</FormLabel><FormControl><Input type="number" placeholder="e.g. 100" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Geofence Radius (meters)</FormLabel><FormControl><Input type="number" placeholder="e.g. 100" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
                  )} />
                 <FormField control={form.control} name="progress" render={({ field }) => (
-                    <FormItem><FormLabel>Progress (%)</FormLabel><FormControl><Input type="number" placeholder="e.g. 40" {...field} /></FormControl><FormMessage /></FormItem>
+                    <FormItem><FormLabel>Progress (%)</FormLabel><FormControl><Input type="number" placeholder="e.g. 40" {...field} value={field.value || ''} /></FormControl><FormMessage /></FormItem>
                 )} />
                 <FormField control={form.control} name="status" render={({ field }) => (
                     <FormItem><FormLabel>Status</FormLabel>
