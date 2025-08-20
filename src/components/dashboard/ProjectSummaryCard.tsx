@@ -321,5 +321,3 @@ function InfoSection({ icon, title, children }: { icon: React.ReactNode, title: 
         </div>
     )
 }
-
-    

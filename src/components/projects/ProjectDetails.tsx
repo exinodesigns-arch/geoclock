@@ -331,5 +331,3 @@ function LaborReport({ project }: { project: Worksite }) {
         </Card>
     );
 }
-
-    

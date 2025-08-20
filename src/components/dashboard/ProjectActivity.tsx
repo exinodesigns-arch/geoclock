@@ -164,5 +164,3 @@ export function ProjectActivity({ selectedProjectId, selectedDate }: ProjectActi
         </Card>
     );
 }
-
-    

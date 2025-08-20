@@ -6,15 +6,15 @@ import { useRouter } from "next/navigation";
 import { getAuthenticatedUser, getUsers, type User } from "@/lib/users";
 import { useToast } from "@/hooks/use-toast";
 import { db } from "@/lib/firebase";
-import { collection, getDocs, Timestamp, query, where, doc, setDoc } from 'firebase/firestore';
+import { collection, getDocs, Timestamp, query, where, doc, setDoc, orderBy } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { format, startOfMonth, endOfMonth, eachDayOfInterval, getMonth, getYear, subMonths, addMonths } from "date-fns";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, getMonth, getYear, subMonths, addMonths, formatDistanceStrict } from "date-fns";
 import { Badge } from "../ui/badge";
 import { Skeleton } from "../ui/skeleton";
 import Image from "next/image";
-import { LogIn, LogOut, ChevronLeft, ChevronRight } from "lucide-react";
+import { LogIn, LogOut, ChevronLeft, ChevronRight, Clock } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "../ui/button";
 import { cn } from "@/lib/utils";
@@ -30,9 +30,16 @@ type AttendanceRecord = {
     worksiteName: string;
 };
 
+type WorkSession = {
+  user: User;
+  clockIn: AttendanceRecord;
+  clockOut?: AttendanceRecord;
+  duration: string;
+};
+
 type UserLog = {
   user: User;
-  records: AttendanceRecord[];
+  sessions: WorkSession[];
 };
 
 type AttendanceStatus = 'present' | 'absent' | 'half-day';
@@ -80,7 +87,11 @@ export function DetailedLogsClient() {
 
     const fetchData = async () => {
       try {
-        const [allUsers, sites] = await Promise.all([getUsers(), getWorksites()]);
+        const [allUsers, sites, recordsSnapshot] = await Promise.all([
+          getUsers(), 
+          getWorksites(),
+          getDocs(query(collection(db, "attendance"), orderBy("time", "asc")))
+        ]);
         
         const labors = allUsers.filter(u => u.role === 'labor');
         setLaborUsers(labors);
@@ -90,14 +101,38 @@ export function DetailedLogsClient() {
             setSelectedUserId(labors[0].id);
         }
 
-        const recordsSnapshot = await getDocs(collection(db, "attendance"));
         const allRecords = recordsSnapshot.docs.map(doc => doc.data() as AttendanceRecord);
         
-        const logs = labors.map(user => {
-            const userRecords = allRecords
-                .filter(r => r.userId === user.id)
-                .sort((a,b) => b.time.toMillis() - a.time.toMillis());
-            return { user, records: userRecords };
+        const logs: UserLog[] = labors.map(user => {
+            const userRecords = allRecords.filter(r => r.userId === user.id);
+            const sessionsByUser = new Map<string, { ins: AttendanceRecord[], outs: AttendanceRecord[]}>();
+
+            userRecords.forEach(record => {
+                if (!sessionsByUser.has(record.userId)) {
+                    sessionsByUser.set(record.userId, { ins: [], outs: [] });
+                }
+                if (record.status === 'Clocked In') {
+                    sessionsByUser.get(record.userId)!.ins.push(record);
+                } else {
+                    sessionsByUser.get(record.userId)!.outs.push(record);
+                }
+            });
+            
+            const pairedSessions: WorkSession[] = [];
+            sessionsByUser.forEach(({ ins, outs }, userId) => {
+                ins.forEach((clockIn, i) => {
+                    const clockOut = outs[i];
+                    const duration = clockOut 
+                        ? formatDistanceStrict(clockOut.time.toDate(), clockIn.time.toDate())
+                        : "Active";
+
+                    pairedSessions.push({ user, clockIn, clockOut, duration });
+                });
+            });
+            
+            pairedSessions.sort((a, b) => b.clockIn.time.toMillis() - a.clockIn.time.toMillis());
+
+            return { user, sessions: pairedSessions };
         });
 
         setUserLogs(logs);
@@ -182,9 +217,9 @@ export function DetailedLogsClient() {
       const userClockedInDays = new Set<string>();
       if(selectedUserId) {
         const userLog = userLogs.find(log => log.user.id === selectedUserId);
-        userLog?.records.forEach(rec => {
-            if(rec.status === "Clocked In") {
-                 userClockedInDays.add(format(rec.time.toDate(), 'yyyy-MM-dd'));
+        userLog?.sessions.forEach(session => {
+            if(session.clockIn) {
+                 userClockedInDays.add(format(session.clockIn.time.toDate(), 'yyyy-MM-dd'));
             }
         });
       }
@@ -284,13 +319,13 @@ export function DetailedLogsClient() {
                 </div>
              ) : (
                 <div className="space-y-6">
-                    {userLogs.map(({ user, records }) => (
+                    {userLogs.map(({ user, sessions }) => (
                     <Card key={user.id}>
                         <CardHeader>
                             <CardTitle className="flex items-center gap-3">
-                                {records[0]?.photo && (
+                                {sessions[0]?.clockIn.photo && (
                                      <Image
-                                        src={records[0].photo}
+                                        src={sessions[0].clockIn.photo}
                                         alt={`Photo of ${user.name}`}
                                         width={40}
                                         height={40}
@@ -302,43 +337,42 @@ export function DetailedLogsClient() {
                             <CardDescription>ID: {user.laborId}</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            {records.length > 0 ? (
+                            {sessions.length > 0 ? (
                                 <div className="rounded-md border">
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
-                                                <TableHead>Event</TableHead>
-                                                <TableHead>Date & Time</TableHead>
                                                 <TableHead>Worksite</TableHead>
-                                                <TableHead className="text-center">Photo</TableHead>
+                                                <TableHead>Clock In</TableHead>
+                                                <TableHead>Clock Out</TableHead>
+                                                <TableHead>Duration</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {records.map((rec, idx) => (
+                                            {sessions.map((session, idx) => (
                                                 <TableRow key={idx}>
+                                                    <TableCell>{session.clockIn.worksiteName}</TableCell>
                                                     <TableCell>
-                                                        <Badge
-                                                            variant={rec.status === 'Clocked In' ? 'default' : 'destructive'}
-                                                            className={rec.status === 'Clocked In' ? 'bg-green-600 hover:bg-green-600/90' : ''}
-                                                        >
-                                                            {rec.status === 'Clocked In' ? <LogIn className="mr-2 h-4 w-4"/> : <LogOut className="mr-2 h-4 w-4"/>}
-                                                            {rec.status}
-                                                        </Badge>
+                                                        <div className="flex items-center gap-2">
+                                                            {session.clockIn.photo && <Image src={session.clockIn.photo} alt="Clock in" width={32} height={32} className="rounded-full border" />}
+                                                            <span>{format(session.clockIn.time.toDate(), "PPP p")}</span>
+                                                        </div>
                                                     </TableCell>
-                                                    <TableCell>{format(rec.time.toDate(), "PPP p")}</TableCell>
-                                                    <TableCell>{rec.worksiteName}</TableCell>
-                                                    <TableCell className="text-center">
-                                                    {rec.photo ? (
-                                                        <Image
-                                                            src={rec.photo}
-                                                            alt={`Attendance photo for ${user.name}`}
-                                                            width={40}
-                                                            height={40}
-                                                            className="rounded-full mx-auto border"
-                                                        />
+                                                    <TableCell>
+                                                        {session.clockOut ? (
+                                                            <div className="flex items-center gap-2">
+                                                                {session.clockOut.photo && <Image src={session.clockOut.photo} alt="Clock out" width={32} height={32} className="rounded-full border" />}
+                                                                <span>{format(session.clockOut.time.toDate(), "p")}</span>
+                                                            </div>
                                                         ) : (
-                                                        "-"
+                                                            <Badge variant="default" className="bg-green-600">Active</Badge>
                                                         )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-2 text-muted-foreground">
+                                                            <Clock className="h-4 w-4" />
+                                                            <span>{session.duration}</span>
+                                                        </div>
                                                     </TableCell>
                                                 </TableRow>
                                             ))}
