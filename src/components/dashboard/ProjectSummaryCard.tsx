@@ -2,7 +2,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from "@/components/ui/card";
 import { Skeleton } from "../ui/skeleton";
 import type { Worksite } from "@/lib/worksites";
 import { db } from "@/lib/firebase";
@@ -10,9 +10,10 @@ import { collection, query, where, getDocs, Timestamp } from "firebase/firestore
 import { format, isSameDay, formatDistanceStrict } from "date-fns";
 import { getUsers } from "@/lib/users";
 import Image from "next/image";
-import { Power, PowerOff, IndianRupee, Truck, Receipt, Camera, Clock } from "lucide-react";
+import { Power, PowerOff, IndianRupee, Truck, Receipt, Camera, Clock, ListTodo, Wrench, DollarSign } from "lucide-react";
 import { Button } from "../ui/button";
 import { ScrollArea, ScrollBar } from "../ui/scroll-area";
+import Link from "next/link";
 
 // --- Data Types ---
 type AttendanceRecord = {
@@ -306,6 +307,28 @@ export function ProjectSummaryCard({ worksite, selectedDate, onImageClick }: Pro
                     </InfoSection>
                 </div>
             </CardContent>
+             <CardFooter className="border-t pt-4 px-4 pb-4">
+                <div className="flex justify-between items-center w-full gap-2">
+                    <Button asChild variant="outline" size="sm" className="flex-1">
+                        <Link href="/detailed-logs">
+                            <ListTodo className="mr-2 h-4 w-4" />
+                            Work List
+                        </Link>
+                    </Button>
+                    <Button asChild variant="outline" size="sm" className="flex-1">
+                        <Link href="/materials">
+                            <Wrench className="mr-2 h-4 w-4" />
+                            Materials
+                        </Link>
+                    </Button>
+                     <Button asChild variant="outline" size="sm" className="flex-1">
+                        <Link href="/expenses">
+                           <DollarSign className="mr-2 h-4 w-4" />
+                            Expenses
+                        </Link>
+                    </Button>
+                </div>
+            </CardFooter>
         </Card>
     );
 }
@@ -321,3 +344,5 @@ function InfoSection({ icon, title, children }: { icon: React.ReactNode, title: 
         </div>
     )
 }
+
+    
