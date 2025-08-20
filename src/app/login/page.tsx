@@ -3,8 +3,9 @@
 
 import { LoginForm } from '@/components/auth/LoginForm';
 import { Logo } from '@/components/icons/Logo';
-import { seedUsers } from '@/lib/users';
+import { getAuthenticatedUser, seedUsers } from '@/lib/users';
 import { seedWorksites } from '@/lib/worksites';
+import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 
 
@@ -13,14 +14,21 @@ export default function LoginPage({
 }: {
   searchParams: { [key: string]: string | string[] | undefined };
 }) {
+  const router = useRouter();
 
   useEffect(() => {
+    const authUser = getAuthenticatedUser();
+    if (authUser) {
+      router.push('/dashboard');
+      return;
+    }
+
     const seed = async () => {
       await seedUsers();
       await seedWorksites();
     }
     seed();
-  }, []);
+  }, [router]);
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-4">
